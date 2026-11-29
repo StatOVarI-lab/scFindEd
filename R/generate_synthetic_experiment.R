@@ -652,9 +652,9 @@ nbinom_readname_cell_barcode_assignment <- function(
   readnames_AmpIDs,
   cell_barcodes,
   design_summary,
-  low_peak_fraction = 0.25,  # proportion of cells in the low-depth peak
-  high_low_ratio    = 50,    # high-peak mean / low-peak mean
-  high_peak_size    = 1.5,   # NB dispersion for each peak; larger = tighter
+  low_peak_fraction = 0.1,  # proportion of cells in the low-depth peak
+  high_low_ratio    = 25,   # high-peak mean / low-peak mean
+  high_peak_size    = 1.5,  # NB dispersion for each peak; larger = tighter
   low_peak_size     = 5
 ) {
   n_cell_barcodes <- length(cell_barcodes)
@@ -774,8 +774,8 @@ generate_soup_reads <- function(
   n_soup_reads <- length(readnames)
   AmpIDs       <- design_summary[["AmpID"]]
 
-  # Sample cell_barcodes: one fifth from true pool, 4 fifths generated --
-  proportion_real_cells <- 1/3
+  # Sample cell_barcodes: default = 1/8 from true pool, 7/8 generated --
+  proportion_real_cells <- 1/8
 
   # Generate lookup table between readnames and AmpID
   readnames_AmpIDs <- dirichlet_readname_AmpID_assignment(readnames,
@@ -853,7 +853,7 @@ nbinom_soup_readname_cell_barcode_assignment <- function(
 ) {
   n_soup_reads <- nrow(readnames_AmpIDs)
 
-  # -- Sample cell_barcodes: one third from true pool, two thirds generated --
+  # -- Sample cell_barcodes: default = 1/8 from true pool, 7/8 generated --
   n_from_real_cells <- round(n_soup_reads * proportion_real_cells)
   n_from_soup_cells <- n_soup_reads - n_from_real_cells
 
