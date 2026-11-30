@@ -122,7 +122,8 @@ summarise_variants <- function(
       fragment_mutations$r1_pos,
       fragment_mutations$r1_cigar,
       fragment_mutations$r2_HGVSc,
-      fragment_mutations$r2_pos
+      fragment_mutations$r2_pos,
+      fragment_mutations$r2_cigar
     )
 
     if (verbose) cli::cli_process_done()
@@ -382,7 +383,8 @@ merge_HGVSc_codes <- function(
   r1_pos,
   r1_cigar,
   r2_HGVSc,
-  r2_pos
+  r2_pos,
+  r2_cigar
 ) {
   # -- Set up data.table output --
 
@@ -404,11 +406,17 @@ merge_HGVSc_codes <- function(
     r1_pos   = r1_pos[mutation_rows],
     r1_cigar = r1_cigar[mutation_rows],
     r2_HGVSc = r2_HGVSc[mutation_rows],
-    r2_pos   = r2_pos[mutation_rows]
+    r2_pos   = r2_pos[mutation_rows],
+    r2_cigar = r2_cigar[mutation_rows]
   )
 
-  # Calculate r1_end values
+  # Calculate r1_end and r2_end values
   dt_mutations[, r1_end := calculate_read_end_position(r1_pos, r1_cigar, batch_size = 1000000)]
+  dt_mutations[, r2_end := calculate_read_end_position(r2_pos, r2_cigar, batch_size = 1000000)]
+
+  # Calculate the true overlap positions of the two reads
+  dt_mutations[, `:=` (overlap_start = pmax(r1_pos, r2_pos),
+                       overlap_end   = pmin(r1_end, r2_end))]
 
   # -- Split HGVSc codes --
 
@@ -418,10 +426,11 @@ merge_HGVSc_codes <- function(
 
   # Convert r1 mutations into long format (1 row per mutation in r1_HGVSc)
   r1_long   <- data.table::data.table(
-    row_ID   = rep(dt_mutations$row_ID, lens_r1),
-    r2_pos   = rep(dt_mutations$r2_pos, lens_r1),
-    mutation = unlist(chunks_r1, use.names = FALSE),
-    source   = "r1"
+    row_ID        = rep(dt_mutations$row_ID,        lens_r1),
+    overlap_start = rep(dt_mutations$overlap_start, lens_r1),
+    overlap_end   = rep(dt_mutations$overlap_end,   lens_r1),
+    mutation      = unlist(chunks_r1, use.names = FALSE),
+    source        = "r1"
   )[mutation != "WT"]
 
   # Split HGVSc codes for r2 reads
@@ -430,14 +439,15 @@ merge_HGVSc_codes <- function(
 
   # Convert r2 mutations into long format (1 row per mutation in r2_HGVSc)
   r2_long   <- data.table::data.table(
-    row_ID   = rep(dt_mutations$row_ID, lens_r2),
-    r1_end   = rep(dt_mutations$r1_end, lens_r2),
-    mutation = unlist(chunks_r2, use.names = FALSE),
-    source   = "r2"
+    row_ID        = rep(dt_mutations$row_ID,        lens_r2),
+    overlap_start = rep(dt_mutations$overlap_start, lens_r2),
+    overlap_end   = rep(dt_mutations$overlap_end,   lens_r2),
+    mutation      = unlist(chunks_r2, use.names = FALSE),
+    source        = "r2"
   )[mutation != "WT"]
 
   # Combine long tables together
-  mutations_long <- data.table::rbindlist(list(r1_long, r2_long), fill = TRUE)
+  mutations_long <- data.table::rbindlist(list(r1_long, r2_long))
 
   # Preventative fail-safe in case no mutations identified
   if (nrow(mutations_long) == 0) return(combined_HGVSc_codes)
@@ -463,12 +473,10 @@ merge_HGVSc_codes <- function(
 
   # -- Evaluate concordance --
 
-  # Validates reads on r1 *before* the overlapping region, and reads on r2 *after* the overlapping region
-  mutations_long[, is_valid := data.table::fcase(
-    source == "r1" & (mutation_end < r2_pos | in_opposite), TRUE,
-    source == "r2" & (mutation_start > r1_end | in_opposite), TRUE,
-    default = FALSE
-  )]
+  # Validates mutations that are outside of the overlapping region, or are present in both reads
+  mutations_long[, is_valid := mutation_end < overlap_start |
+                               mutation_start > overlap_end |
+                               in_opposite]
 
   # -- Aggregate tables --
 
