@@ -7,7 +7,7 @@
 generate_synthetic_experiment(
   edit_efficiency = 0.5,
   somatic_mutation_rate = 0.001,
-  sequencing_error_rate = 0.0003,
+  sequencing_error_rate = 3e-04,
   cell_identity_barcode_assignment_skew = 0.4,
   soup_fraction = 0.2,
   avg_sequencing_depth = 100,
