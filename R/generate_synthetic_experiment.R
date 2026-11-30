@@ -944,10 +944,16 @@ generate_FASTQ_reads <- function(
     dplyr::select(-seq)
 
   # Simulates a per-base sequencing error rate of 0.03%
-  FASTQ_reads[["fwd_seq"]] <- insert_sequencing_errors(FASTQ_reads[["fwd_seq"]],
-                                                       error_rate = sequencing_error_rate)
-  FASTQ_reads[["rev_seq"]] <- insert_sequencing_errors(FASTQ_reads[["rev_seq"]],
-                                                       error_rate = sequencing_error_rate)
+  FASTQ_reads[["fwd_seq"]] <- batched_insert_sequencing_errors(
+    FASTQ_reads[["fwd_seq"]],
+    error_rate = sequencing_error_rate,
+    batch_size = 100000
+  )
+  FASTQ_reads[["rev_seq"]] <- batched_insert_sequencing_errors(
+    FASTQ_reads[["rev_seq"]],
+    error_rate = sequencing_error_rate,
+    batch_size = 100000
+  )
 
   # Modify columns for FASTQ output purposes
   FASTQ_reads <- FASTQ_reads |>
