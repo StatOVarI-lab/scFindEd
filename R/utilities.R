@@ -389,7 +389,7 @@ mutate_seqs <- function(
 batched_insert_sequencing_errors <- function(
   seqs,
   error_rate = 0.0003,
-  batch_size = 100000
+  batch_size = 1000000
 ) {
   for (start in seq(1, length(seqs), by = batch_size)) {
     idx <- start:min(start + batch_size - 1, length(seqs))
