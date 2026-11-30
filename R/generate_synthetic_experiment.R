@@ -947,12 +947,12 @@ generate_FASTQ_reads <- function(
   FASTQ_reads[["fwd_seq"]] <- batched_insert_sequencing_errors(
     FASTQ_reads[["fwd_seq"]],
     error_rate = sequencing_error_rate,
-    batch_size = 100000
+    batch_size = 1000000
   )
   FASTQ_reads[["rev_seq"]] <- batched_insert_sequencing_errors(
     FASTQ_reads[["rev_seq"]],
     error_rate = sequencing_error_rate,
-    batch_size = 100000
+    batch_size = 1000000
   )
 
   # Modify columns for FASTQ output purposes
