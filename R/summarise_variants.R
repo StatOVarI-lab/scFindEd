@@ -42,18 +42,23 @@ summarise_variants <- function(
                                             verbose)
   }
 
-  # Extract unique amplicon IDs
-  amplicon_list <- unique(design_summary_file$AmpID)
-  n_amplicons <- length(amplicon_list)
+  # Extract unique amplicon IDs and unique reference amplicon sequences
+  amplicon_list <- unique(design_summary_file[["AmpID"]])
+  reference_lookup <- unique(design_summary_file[, c("AmpID", "amplicon_seq")])
 
-  # Extract unique reference amplicon sequences
-  reference_seqs <- unique(design_summary_file$amplicon_seq)
+  # Ensure that no AmpIDs have multiple associated amplicon_seqs
+  if (anyDuplicated(reference_lookup[["AmpID"]])) {
+    cli::cli_abort("Some AmpIDs in the design summary have multiple associated amplicon_seqs.")
+  }
+
+  # Extract unique reference sequences by identifying AmpIDs
+  reference_seqs <- stats::setNames(reference_lookup[["amplicon_seq"]],
+                                    reference_lookup[["AmpID"]])
 
   # -- Repeat for each amplicon... --
 
-  for (i in 1:n_amplicons) {
-    AmpID <- amplicon_list[i]
-    reference <- reference_seqs[i]
+  for (AmpID in amplicon_list) {
+    reference <- reference_seqs[[AmpID]]
 
     # -- Import fragment mutations --
 
