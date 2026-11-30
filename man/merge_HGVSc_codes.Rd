@@ -4,7 +4,7 @@
 \alias{merge_HGVSc_codes}
 \title{Merging HGVSc Codes for Paired End Reads}
 \usage{
-merge_HGVSc_codes(r1_HGVSc, r1_pos, r1_cigar, r2_HGVSc, r2_pos)
+merge_HGVSc_codes(r1_HGVSc, r1_pos, r1_cigar, r2_HGVSc, r2_pos, r2_cigar)
 }
 \arguments{
 \item{r1_HGVSc}{A column vector of calculated HGVSc codes for the R1 reads.}
