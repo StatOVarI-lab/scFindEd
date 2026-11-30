@@ -384,6 +384,21 @@ mutate_seqs <- function(
 }
 
 
+# Breaks up the total reads to have errors introduced to reduce memory overhead
+#' @keywords internal
+batched_insert_sequencing_errors <- function(
+  seqs,
+  error_rate = 0.0003,
+  batch_size = 1000000
+) {
+  for (start in seq(1, length(seqs), by = batch_size)) {
+    idx <- start:min(start + batch_size - 1, length(seqs))
+    seqs[idx] <- insert_sequencing_errors(seqs[idx], error_rate)
+  }
+  return(seqs)
+}
+
+
 # Simulates a per-base sequencing error rate of 0.03% (by default)
 #' @keywords internal
 insert_sequencing_errors <- function(
@@ -465,9 +480,9 @@ mixture_model_read_lengths <- function(
   n_broad_tail <- total_reads - n_tight_peak
 
   # Sample read lengths from (A) tight peak or (B) broad tail
-  tight_peak <- truncnorm::rtruncnorm(n = n_tight_peak, a = 120, b = amplicon_length,
+  tight_peak <- truncnorm::rtruncnorm(n = n_tight_peak, a = 120, b = amplicon_length - 10,
                                       mean = paired_read_length, sd = 0.5)
-  broad_tail <- truncnorm::rtruncnorm(n = n_broad_tail, a = 120, b = amplicon_length,
+  broad_tail <- truncnorm::rtruncnorm(n = n_broad_tail, a = 120, b = amplicon_length - 10,
                                       mean = paired_read_length, sd = 10)
 
   # Combine, round, shuffle
