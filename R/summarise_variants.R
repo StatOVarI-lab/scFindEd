@@ -202,6 +202,12 @@ summarise_variants <- function(
         cli::cli_process_done()
         cli::cli_alert_info("Number of cells retained after assigning identity barcodes: {n_cells_post_filter} out of {n_cells_pre_filter}.")
       }
+    } else {
+      if (verbose) {
+        cli::cli_process_done()
+        n_cells <- length(unique(variant_summary$cell_barcode))
+        cli::cli_alert_info("Number of cells retained: {n_cells}.")
+      }
     }
 
     # -- Optional file saving (only if output_dir is specified) --
