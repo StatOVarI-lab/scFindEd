@@ -200,7 +200,8 @@ genotype_cells <- function(
   }
 
   # -- Distribution of Cell Counts per Identity Barcode (only if plots_output_dir is specified) --
-  if (!is.null(plots_output_dir)) {
+  barcoded <- "identity_barcode" %in% colnames(haploid_summary)
+  if (barcoded && !is.null(plots_output_dir)) {
     cell_distribution_plot <- cells_per_identity_barcode_plot(haploid_summary)
 
     cell_distribution_plot_file_name <- paste0(sample_name, "_cells_per_identity_barcode.png")
@@ -281,7 +282,9 @@ haploid_genotype_assignment <- function(
 
   # Assemble a data frame of all cell_barcodes and their identity_barcode
   per_cell_genotypes <- dplyr::bind_rows(assigned_genotypes) |>
-    dplyr::distinct(cell_barcode, identity_barcode)
+    dplyr::distinct(dplyr::pick(dplyr::any_of(c("cell_barcode", "identity_barcode"))))
+  ID_cols <- colnames(per_cell_genotypes)
+  # Report if any cell_barcodes wrongly have multiple assignments
   if (anyDuplicated(per_cell_genotypes[["cell_barcode"]]) > 0) {
     cli::cli_alert_warning("Some cell_barcodes have multiple identity_barcode assignments.")
   }
@@ -303,18 +306,15 @@ haploid_genotype_assignment <- function(
       # credible interval is >= the acceptable assignment threshold
       dplyr::mutate(not_WT = variant_genotype != "WT") |>
       dplyr::transmute(
-        cell_barcode,
-        identity_barcode,
-        genotype = dplyr::if_else(not_WT, paste0(ampID, ":", variant_genotype), NA),
-        CI_lower = dplyr::if_else(not_WT, CI_lower, NA)
+        dplyr::pick(dplyr::any_of(ID_cols)),
+        "{ampID}_genotype" := dplyr::if_else(not_WT, paste0(ampID, ":", variant_genotype), NA),
+        "{ampID}_CI_lower" := dplyr::if_else(not_WT, CI_lower, NA)
       )
-    colnames(amp_mutation_calls)[3:4] <- paste0(ampID, c("_genotype", "_CI_lower"))
 
     mutation_calls <- if(is.null(mutation_calls)) {
       amp_mutation_calls
     } else {
-      dplyr::full_join(mutation_calls, amp_mutation_calls,
-                       by = c("cell_barcode", "identity_barcode"))
+      dplyr::full_join(mutation_calls, amp_mutation_calls, by = ID_cols)
     }
 
     # Checks if the cell is wildtype on this amplicon
