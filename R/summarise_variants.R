@@ -7,10 +7,18 @@
 #' each read and the reference amplicon.
 #' The two HGVSc codes are then merged - if they are concordant in the overlapping
 #' region - to produce a single code that describes a unique variant.
+#' Alternatively, if `paired = FALSE`, reads are expected to arrive already
+#' merged into one consensus sequence per fragment (R1/R2 disagreements having
+#' been resolved upstream at the base level, appearing as "N" no-call bases), so
+#' a single HGVSc code is calculated per fragment and no R1/R2 merging is done.
 #' These variants are then collapsed per cell barcode, and the cell barcode is
 #' matched to its corresponding identity barcode combination.
 #'
 #' @inheritParams global_params source_dir sample_name panel_ID barcoded output_dir verbose
+#' @param paired Boolean that tells the function whether the fragment mutations
+#' file contains paired R1/R2 reads (`r1_*` and `r2_*` columns, the default) or
+#' reads already merged into one sequence per fragment (single `pos`, `cigar`,
+#' `nm`, `md` and `seq` columns).
 #'
 #' @return Exports the variant summary file, containing the HGVSc mutation code
 #' that uniquely identifies each variant and its count, for each cell barcode.
@@ -23,6 +31,7 @@ summarise_variants <- function(
   sample_name,
   panel_ID,
   barcoded = FALSE,
+  paired = TRUE,
   output_dir = NULL,
   verbose = TRUE
 ) {
@@ -70,61 +79,86 @@ summarise_variants <- function(
                                                     fragment_mutations_file_name,
                                                     verbose)
 
-    # -- Filter out rows with NA or "" CIGAR strings --
+    if (paired) {
+      # -- Filter out rows with NA or "" CIGAR strings --
 
-    fragment_mutations <- fragment_mutations |>
-      dplyr::filter(r1_cigar != "", !is.na(r1_cigar),
-                    r2_cigar != "", !is.na(r2_cigar),
-                    r1_pos   != "", !is.na(r1_pos),
-                    r2_pos   != "", !is.na(r2_pos))
+      fragment_mutations <- fragment_mutations |>
+        dplyr::filter(r1_cigar != "", !is.na(r1_cigar),
+                      r2_cigar != "", !is.na(r2_cigar),
+                      r1_pos   != "", !is.na(r1_pos),
+                      r2_pos   != "", !is.na(r2_pos))
 
-    # -- Calculate individual HGVSc codes for R1 reads --
+      # -- Calculate individual HGVSc codes for R1 reads --
 
-    if (verbose) cli::cli_process_start(msg = "Calculating R1 HGVSc codes...",
-                                        msg_done = "R1 HGVSc codes calculated.")
+      if (verbose) cli::cli_process_start(msg = "Calculating R1 HGVSc codes...",
+                                          msg_done = "R1 HGVSc codes calculated.")
 
-    fragment_mutations$r1_HGVSc <- calculate_HGVSc_codes(
-      reference,
-      fragment_mutations$r1_pos,
-      fragment_mutations$r1_cigar,
-      fragment_mutations$r1_nm,
-      fragment_mutations$r1_md,
-      fragment_mutations$r1_seq
-    )
+      fragment_mutations$r1_HGVSc <- calculate_HGVSc_codes(
+        reference,
+        fragment_mutations$r1_pos,
+        fragment_mutations$r1_cigar,
+        fragment_mutations$r1_nm,
+        fragment_mutations$r1_md,
+        fragment_mutations$r1_seq
+      )
 
-    # -- Calculate individual HGVSc codes for R2 reads --
+      # -- Calculate individual HGVSc codes for R2 reads --
 
-    if (verbose) {
-      cli::cli_process_done()
-      cli::cli_process_start(msg = "Calculating R2 HGVSc codes...",
-                             msg_done = "R2 HGVSc codes calculated.")
+      if (verbose) {
+        cli::cli_process_done()
+        cli::cli_process_start(msg = "Calculating R2 HGVSc codes...",
+                               msg_done = "R2 HGVSc codes calculated.")
+      }
+
+      fragment_mutations$r2_HGVSc <- calculate_HGVSc_codes(
+        reference,
+        fragment_mutations$r2_pos,
+        fragment_mutations$r2_cigar,
+        fragment_mutations$r2_nm,
+        fragment_mutations$r2_md,
+        fragment_mutations$r2_seq
+      )
+
+      # -- Merge R1 and R2 HGVSc codes --
+
+      if (verbose) {
+        cli::cli_process_done()
+        cli::cli_process_start(msg = "Merging R1 & R2 HGVSc codes...",
+                               msg_done = "HGVSc codes merged.")
+      }
+
+      fragment_mutations$merged_HGVSc <- merge_HGVSc_codes(
+        fragment_mutations$r1_HGVSc,
+        fragment_mutations$r1_pos,
+        fragment_mutations$r1_cigar,
+        fragment_mutations$r2_HGVSc,
+        fragment_mutations$r2_pos,
+        fragment_mutations$r2_cigar
+      )
+    } else {
+      # -- Assuming reads are already merged into one sequence per fragment, calculate HGVSc codes directly --
+      # -- Filter out rows with NA or "" CIGAR strings --
+
+      fragment_mutations <- fragment_mutations |>
+        dplyr::filter(cigar != "", !is.na(cigar),
+                      pos   != "", !is.na(pos))
+
+      # -- Calculate HGVSc codes for merged reads --
+
+      # R1/R2 reconciliation has happened upstream at the base level, so the
+      # codes calculated here are already the final combined codes.
+      if (verbose) cli::cli_process_start(msg = "Calculating merged read HGVSc codes...",
+                                          msg_done = "Merged read HGVSc codes calculated.")
+
+      fragment_mutations$merged_HGVSc <- calculate_HGVSc_codes(
+        reference,
+        fragment_mutations$pos,
+        fragment_mutations$cigar,
+        fragment_mutations$nm,
+        fragment_mutations$md,
+        fragment_mutations$seq
+      )
     }
-
-    fragment_mutations$r2_HGVSc <- calculate_HGVSc_codes(
-      reference,
-      fragment_mutations$r2_pos,
-      fragment_mutations$r2_cigar,
-      fragment_mutations$r2_nm,
-      fragment_mutations$r2_md,
-      fragment_mutations$r2_seq
-    )
-
-    # -- Merge R1 and R2 HGVSc codes --
-
-    if (verbose) {
-      cli::cli_process_done()
-      cli::cli_process_start(msg = "Merging R1 & R2 HGVSc codes...",
-                             msg_done = "HGVSc codes merged.")
-    }
-
-    fragment_mutations$merged_HGVSc <- merge_HGVSc_codes(
-      fragment_mutations$r1_HGVSc,
-      fragment_mutations$r1_pos,
-      fragment_mutations$r1_cigar,
-      fragment_mutations$r2_HGVSc,
-      fragment_mutations$r2_pos,
-      fragment_mutations$r2_cigar
-    )
 
     if (verbose) cli::cli_process_done()
 
@@ -314,6 +348,12 @@ calculate_HGVSc_codes <- function(
   mismatch_mutations[dt_mutations, on = "row_ID", read_seq := i.read_seq]
   mismatch_mutations[, target_read_pos := read_chunk_start + (target_ref_pos - ref_chunk_start)]
   mismatch_mutations[, read_base := substr(read_seq, target_read_pos, target_read_pos)]
+
+  # An "N" read base is a no-call (e.g. written by read merging where the R1/R2
+  # consensus was unresolved), not an observed substitution. Drop these so they
+  # never become a spurious "c.123A>N" code; other mutations on the read stand.
+  mismatch_mutations <- mismatch_mutations[read_base != "N"]
+
   mismatch_mutations[, HGVSc := paste0("c.", target_ref_pos, ref_base, ">", read_base)]
   mismatch_HGVSc <- mismatch_mutations[, .(row_ID, HGVSc)]
 
