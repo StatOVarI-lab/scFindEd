@@ -9,6 +9,7 @@ summarise_variants(
   sample_name,
   panel_ID,
   barcoded = FALSE,
+  paired = TRUE,
   output_dir = NULL,
   verbose = TRUE
 )
@@ -24,6 +25,11 @@ type) for the experiment sample.}
 
 \item{barcoded}{Boolean that tells the function whether the experiment
 utilises an identity barcode system.}
+
+\item{paired}{Boolean that tells the function whether the fragment mutations
+file contains paired R1/R2 reads (\verb{r1_*} and \verb{r2_*} columns, the default) or
+reads already merged into one sequence per fragment (single \code{pos}, \code{cigar},
+\code{nm}, \code{md} and \code{seq} columns).}
 
 \item{output_dir}{String containing the relative path to the directory that
 the output data should be exported to.}
@@ -43,6 +49,10 @@ information to determine a single code that describes the difference between
 each read and the reference amplicon.
 The two HGVSc codes are then merged - if they are concordant in the overlapping
 region - to produce a single code that describes a unique variant.
+Alternatively, if \code{paired = FALSE}, reads are expected to arrive already
+merged into one consensus sequence per fragment (R1/R2 disagreements having
+been resolved upstream at the base level, appearing as "N" no-call bases), so
+a single HGVSc code is calculated per fragment and no R1/R2 merging is done.
 These variants are then collapsed per cell barcode, and the cell barcode is
 matched to its corresponding identity barcode combination.
 }
