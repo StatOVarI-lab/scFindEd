@@ -21,8 +21,8 @@
 #' @param soup_fraction Float that defines a proportion of additional reads that
 #' are simulate the 'soup' - reads that assign to both real and non-real cell
 #' barcodes but don't represent the ground truth for that cell. Default = 0.2.
-#' @param reads_per_amplicon Integer that fixes an approximate number of reads
-#' on each amplicon. Default = 1,000,000.
+#' @param avg_sequencing_depth Integer that sets the average number of reads per
+#' amplicon per true cell_barcode. Default = 100.
 #' @param total_cell_barcodes Integer that fixes the number of true cells.
 #' Default = 10,000.
 #' @param total_whitelist_barcodes Integer that fixes the number of unique
@@ -63,7 +63,7 @@ generate_synthetic_experiment <- function(
   sequencing_error_rate = 0.0003,
   cell_identity_barcode_assignment_skew = 0.4,
   soup_fraction = 0.2,
-  reads_per_amplicon = 1000000,
+  avg_sequencing_depth = 100,
   total_cell_barcodes = 10000,
   total_whitelist_barcodes = 1000,
   total_identity_barcode_combinations = 500,
@@ -77,7 +77,7 @@ generate_synthetic_experiment <- function(
   random_seed = 42,
   verbose = TRUE
 ) {
-  total_reads <- reads_per_amplicon * (n_amplicons + 1)
+  total_reads <- avg_sequencing_depth * total_cell_barcodes * (n_amplicons + 1)
 
   # -- Ensure all provided arguments are valid --
   validate_generate_synthetic_experiment_args(total_reads,
@@ -86,7 +86,7 @@ generate_synthetic_experiment <- function(
                                               sequencing_error_rate,
                                               cell_identity_barcode_assignment_skew,
                                               soup_fraction,
-                                              reads_per_amplicon,
+                                              avg_sequencing_depth,
                                               total_cell_barcodes,
                                               total_whitelist_barcodes,
                                               total_identity_barcode_combinations,
@@ -170,7 +170,7 @@ generate_synthetic_experiment <- function(
                                                     identity_barcode_whitelists,
                                                     edit_efficiency,
                                                     cell_identity_barcode_assignment_skew,
-                                                    reads_per_amplicon,
+                                                    avg_sequencing_depth,
                                                     total_whitelist_barcodes,
                                                     total_identity_barcode_combinations,
                                                     total_identity_barcodes)
@@ -194,10 +194,10 @@ generate_synthetic_experiment <- function(
   if (verbose) cli::cli_process_start(msg = "Generating {n_soup_reads} additional soup reads...",
                                       msg_done = "{n_soup_reads} additional soup reads generated.")
   soup_reads <- generate_soup_reads(soup_readnames,
-                                    cell_barcodes,
                                     design_summary,
                                     SNP_list,
                                     identity_barcode_whitelists,
+                                    ground_truth_table,
                                     somatic_mutation_rate,
                                     total_identity_barcodes,
                                     soup_edit_rate = 0.05)
@@ -468,7 +468,7 @@ generate_ground_truth_table <- function(
   identity_barcode_whitelists,
   edit_efficiency = 0.5,
   cell_identity_barcode_assignment_skew = 0.4,
-  reads_per_amplicon = 100000,
+  avg_sequencing_depth = 100,
   total_whitelist_barcodes = 1000,
   total_identity_barcode_combinations = 500,
   total_identity_barcodes = 3
@@ -497,12 +497,18 @@ generate_ground_truth_table <- function(
     skewness = cell_identity_barcode_assignment_skew
   )
 
+  # -- Generate lookup table between readnames and AmpID --
+
+  readnames_AmpIDs <- dirichlet_readname_AmpID_assignment(readnames,
+                                                          design_summary,
+                                                          concentration = 25)
+
   # -- Generate lookup table between readnames and cell_barcode --
   readname_cell_barcode_assignment <- nbinom_readname_cell_barcode_assignment(
-    readnames,
-    cell_barcodes
-  ) |>
-    dplyr::mutate(AmpID = rep(design_summary[["AmpID"]], each = reads_per_amplicon))
+    readnames_AmpIDs,
+    cell_barcodes,
+    design_summary
+  )
 
   # Construct identity barcode side of the ground truth table
   ground_truth_table <- readname_cell_barcode_assignment |>
@@ -611,48 +617,92 @@ skewed_cell_identity_barcode_assignment <- function(
 
 
 #' @keywords internal
-nbinom_readname_cell_barcode_assignment <- function(
+dirichlet_readname_AmpID_assignment <- function(
   readnames,
-  cell_barcodes,
-  low_peak_fraction = 0.25,  # proportion of cells in the low-depth peak
-  high_low_ratio    = 50,    # high-peak mean / low-peak mean
-  high_peak_size    = 1.5,   # NB dispersion for each peak; larger = tighter
-  low_peak_size     = 5,
-  min_reads         = 1L     # guaranteed reads per cell
+  design_summary,
+  concentration = 25
 ) {
-  n_readnames     <- length(readnames)
-  n_cell_barcodes <- length(cell_barcodes)
+  n_readnames <- length(readnames)
+  AmpIDs <- design_summary[["AmpID"]]
+  n_AmpIDs <- length(AmpIDs)
 
-  # Global mean reads per cell
-  mean_reads <- n_readnames / n_cell_barcodes
-
-  # Solve for the peak means so the overall mean is preserved:
-  # mean_reads = mean_high * ((1 - f) + f / high_low_ratio)
-  mean_high <- mean_reads / ((1 - low_peak_fraction) + low_peak_fraction / high_low_ratio)
-  mean_low <- mean_high / high_low_ratio
-
-  # Assign each cell to a peak, then draw its count from that peak's NB
-  is_low   <- runif(n_cell_barcodes) < low_peak_fraction
-  mu_extra <- ifelse(is_low, mean_low, mean_high) - min_reads
-  sizes    <- ifelse(is_low, low_peak_size, high_peak_size)
-  counts   <- min_reads + rnbinom(n_cell_barcodes, size = sizes, mu = mu_extra)
-
-  # Reconcile the random total with the number of readnames
-  diff <- n_readnames - sum(counts)
-  if (diff > 0) {
-    add_idx <- sample.int(n_cell_barcodes, size = diff, replace = TRUE, prob = counts)
-    counts  <- counts + tabulate(add_idx, nbins = n_cell_barcodes)
-  } else if (diff < 0) {
-    extra_slots <- rep(seq_len(n_cell_barcodes), times = counts - min_reads)
-    drop_idx    <- extra_slots[sample.int(length(extra_slots), size = -diff)]
-    counts      <- counts - tabulate(drop_idx, nbins = n_cell_barcodes)
+  # Dirichlet draw via normalised gammas
+  rdirichlet_draw <- function(alpha) {
+    g <- rgamma(length(alpha), shape = alpha)
+    return(g / sum(g))
   }
 
-  # Shuffle barcodes so each cell's reads scatter across all amplicon blocks
-  dplyr::tibble(
-    readname     = readnames,
-    cell_barcode = sample(rep(cell_barcodes, times = counts))
+  # Set a consistent concentration across amplicons
+  alpha <- rep(concentration, times = n_AmpIDs)
+  probs <- rdirichlet_draw(alpha)
+  AmpID_counts <- as.vector(rmultinom(1, size = n_readnames, prob = probs))
+
+  # Combine assignments into single data frame, with repeated & shuffled AmpIDs
+  readnames_AmpIDs <- dplyr::tibble(
+    readname = readnames,
+    AmpID = sample(rep(AmpIDs, times = AmpID_counts))
   )
+
+  return(readnames_AmpIDs)
+}
+
+
+#' @keywords internal
+nbinom_readname_cell_barcode_assignment <- function(
+  readnames_AmpIDs,
+  cell_barcodes,
+  design_summary,
+  low_peak_fraction = 0.1,  # proportion of cells in the low-depth peak
+  high_low_ratio    = 25,   # high-peak mean / low-peak mean
+  high_peak_size    = 1.5,  # NB dispersion for each peak; larger = tighter
+  low_peak_size     = 5
+) {
+  n_cell_barcodes <- length(cell_barcodes)
+
+  readname_cell_barcode_assignment <- dplyr::tibble(readname = c(),
+                                                    cell_barcode = c(),
+                                                    AmpID = c())
+
+  # Run a separate negative binomial assignment for reads on each amplicon
+  for (amp in design_summary[["AmpID"]]) {
+    filtered_readnames_AmpIDs <- readnames_AmpIDs |>
+      dplyr::filter(AmpID == amp)
+
+    n_readnames <- nrow(filtered_readnames_AmpIDs)
+
+    # Global mean reads per cell
+    mean_reads <- n_readnames / n_cell_barcodes
+
+    # Solve for the peak means so the overall mean is preserved:
+    # mean_reads = mean_high * ((1 - f) + f / high_low_ratio)
+    mean_high <- mean_reads / ((1 - low_peak_fraction) + low_peak_fraction / high_low_ratio)
+    mean_low <- mean_high / high_low_ratio
+
+    # Assign each cell to a peak, then draw its count from that peak's NB
+    is_low   <- runif(n_cell_barcodes) < low_peak_fraction
+    mu_reads <- ifelse(is_low, mean_low, mean_high)
+    sizes    <- ifelse(is_low, low_peak_size, high_peak_size)
+    counts   <- rnbinom(n_cell_barcodes, size = sizes, mu = mu_reads)
+
+    # Reconcile the random total with the number of readnames
+    diff <- n_readnames - sum(counts)
+    if (diff > 0) {
+      add_idx <- sample.int(n_cell_barcodes, size = diff, replace = TRUE, prob = counts)
+      counts  <- counts + tabulate(add_idx, nbins = n_cell_barcodes)
+    } else if (diff < 0) {
+      extra_slots <- rep(seq_len(n_cell_barcodes), times = counts)
+      drop_idx    <- extra_slots[sample.int(length(extra_slots), size = -diff)]
+      counts      <- counts - tabulate(drop_idx, nbins = n_cell_barcodes)
+    }
+
+    filtered_readnames_AmpIDs <- filtered_readnames_AmpIDs |>
+      dplyr::mutate(cell_barcode = sample(rep(cell_barcodes, times = counts)))
+
+    readname_cell_barcode_assignment <- dplyr::bind_rows(readname_cell_barcode_assignment,
+                                                         filtered_readnames_AmpIDs)
+  }
+
+  return(readname_cell_barcode_assignment)
 }
 
 
@@ -713,10 +763,10 @@ generate_baseline_amplicon_sequences <- function(
 #' @keywords internal
 generate_soup_reads <- function(
   readnames,
-  cell_barcodes,
   design_summary,
   SNP_list,
   identity_barcode_whitelists,
+  ground_truth_table,
   somatic_mutation_rate = 0.001,
   total_identity_barcodes = 3,
   soup_edit_rate = 0.05
@@ -724,22 +774,24 @@ generate_soup_reads <- function(
   n_soup_reads <- length(readnames)
   AmpIDs       <- design_summary[["AmpID"]]
 
-  # -- Sample cell_barcodes: one fifth from true pool, 4 fifths generated --
+  # Sample cell_barcodes: default = 1/8 from true pool, 7/8 generated --
+  proportion_real_cells <- 1/8
 
-  n_from_real_cells <- round(n_soup_reads / 5)
-  n_from_soup_cells <- n_soup_reads - n_from_real_cells
+  # Generate lookup table between readnames and AmpID
+  readnames_AmpIDs <- dirichlet_readname_AmpID_assignment(readnames,
+                                                          design_summary,
+                                                          concentration = 25)
 
-  soup_cell_barcodes <- sample(c(
-    sample(cell_barcodes, n_from_real_cells, replace = TRUE),
-    skewed_soup_cell_barcodes(n_from_soup_cells)
-  ))
+  # Generate lookup table between readnames and cell_barcode
+  soup_reads <- nbinom_soup_readname_cell_barcode_assignment(readnames_AmpIDs,
+                                                             ground_truth_table,
+                                                             proportion_real_cells)
 
   # Assign each soup read to an amplicon at random
-  soup_AmpID     <- sample(AmpIDs, n_soup_reads, replace = TRUE)
   soup_sequences <- character(n_soup_reads)
 
   for (ampID in AmpIDs) {
-    rows <- which(soup_AmpID == ampID)
+    rows <- which(soup_reads[["AmpID"]] == ampID)
     if (length(rows) == 0) next
 
     # Pull out the wildtype sequence for ampID
@@ -783,40 +835,65 @@ generate_soup_reads <- function(
   # Insert mutations at the same background rate as baseline sequences
   soup_sequences <- mutate_seqs(soup_sequences, mutation_rate = somatic_mutation_rate)
 
-  soup_reads <- dplyr::tibble(readname     = readnames,
-                              cell_barcode = soup_cell_barcodes,
-                              seq          = soup_sequences)
+  soup_reads <- soup_reads |>
+    dplyr::mutate(seq = soup_sequences) |>
+    dplyr::select(readname, cell_barcode, seq)
 
   return(soup_reads)
 }
 
 
 #' @keywords internal
-skewed_soup_cell_barcodes <- function(
-  n_reads,
-  skewness = 0.2
+nbinom_soup_readname_cell_barcode_assignment <- function(
+  readnames_AmpIDs,
+  ground_truth_table,
+  proportion_real_cells,
+  peak = 3,
+  size = 3
 ) {
-  n_cell_barcodes <- round(n_reads / 20)
+  n_soup_reads <- nrow(readnames_AmpIDs)
 
-  cell_barcodes <- generate_cell_barcodes(n_cell_barcodes, cell_barcode_length = 18)
+  # -- Sample cell_barcodes: default = 1/8 from true pool, 7/8 generated --
+  n_from_real_cells <- round(n_soup_reads * proportion_real_cells)
+  n_from_soup_cells <- n_soup_reads - n_from_real_cells
 
-  guaranteed_assignments <- cell_barcodes
-  n_remaining <- n_reads - n_cell_barcodes
+  # -- Real cell_barcodes --
+  # Extract true cell_barcode data from the ground truth
+  cell_barcode_counts <- ground_truth_table |>
+    dplyr::count(cell_barcode, name = "n_reads")
 
-  # Generate skewed probabilities using a Gamma distribution
-  raw_weights <- rgamma(n_cell_barcodes, shape = skewness, rate = 1)
-  probs       <- raw_weights / sum(raw_weights)
-
-  # Sample identity barcodes for all remaining cell barcodes
-  remaining_assignments <- sample(cell_barcodes,
-                                  size    = n_remaining,
+  sampled_cell_barcodes <- sample(cell_barcode_counts[["cell_barcode"]],
+                                  n_from_real_cells,
                                   replace = TRUE,
-                                  prob    = probs)
+                                  prob = cell_barcode_counts[["n_reads"]])
 
-  # Combine guaranteed and remaining assignments
-  assignments <- c(guaranteed_assignments, remaining_assignments)
+  # -- Soup cell_barcodes --
+  n_soup_cell_barcodes <- round(n_from_soup_cells / peak)
+  soup_cell_barcodes <- generate_cell_barcodes(n_soup_cell_barcodes,
+                                               cell_barcode_length = 18)
 
-  return(assignments)
+  # Assign each cell to a peak, then draw its count from that peak's NB
+  soup_counts <- rnbinom(n_soup_cell_barcodes, size = size, mu = peak)
+
+  # Reconcile the random total with the number of readnames
+  diff <- n_from_soup_cells - sum(soup_counts)
+  if (diff > 0) {
+    add_idx     <- sample.int(n_soup_cell_barcodes, size = diff, replace = TRUE, prob = soup_counts)
+    soup_counts <- soup_counts + tabulate(add_idx, nbins = n_soup_cell_barcodes)
+  } else if (diff < 0) {
+    extra_slots <- rep(seq_len(n_soup_cell_barcodes), times = soup_counts)
+    drop_idx    <- extra_slots[sample.int(length(extra_slots), size = -diff)]
+    soup_counts <- soup_counts - tabulate(drop_idx, nbins = n_soup_cell_barcodes)
+  }
+
+  sampled_soup_cell_barcodes <- sample(rep(soup_cell_barcodes, times = soup_counts))
+
+  # -- Create Assginment --
+  readname_cell_barcode_assignment <- readnames_AmpIDs |>
+    dplyr::mutate(cell_barcode = sample(c(sampled_cell_barcodes,
+                                          sampled_soup_cell_barcodes)))
+
+  return(readname_cell_barcode_assignment)
 }
 
 
@@ -867,10 +944,16 @@ generate_FASTQ_reads <- function(
     dplyr::select(-seq)
 
   # Simulates a per-base sequencing error rate of 0.03%
-  FASTQ_reads[["fwd_seq"]] <- insert_sequencing_errors(FASTQ_reads[["fwd_seq"]],
-                                                       error_rate = sequencing_error_rate)
-  FASTQ_reads[["rev_seq"]] <- insert_sequencing_errors(FASTQ_reads[["rev_seq"]],
-                                                       error_rate = sequencing_error_rate)
+  FASTQ_reads[["fwd_seq"]] <- batched_insert_sequencing_errors(
+    FASTQ_reads[["fwd_seq"]],
+    error_rate = sequencing_error_rate,
+    batch_size = 1000000
+  )
+  FASTQ_reads[["rev_seq"]] <- batched_insert_sequencing_errors(
+    FASTQ_reads[["rev_seq"]],
+    error_rate = sequencing_error_rate,
+    batch_size = 1000000
+  )
 
   # Modify columns for FASTQ output purposes
   FASTQ_reads <- FASTQ_reads |>
