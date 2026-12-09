@@ -1,6 +1,6 @@
-[![Stable Version - v0.1.2](https://img.shields.io/badge/stable_version-v0.1.2-blue?logo=github)](https://github.com/StatOVarI-lab/scFindEd/releases/tag/v0.1.2)
-[![Dev Version - v0.2.0](https://img.shields.io/badge/dev_version-v0.2.0-blue?logo=github)](https://github.com/StatOVarI-lab/scFindEd/tree/dev)
-[![scFindEd-nf](https://img.shields.io/badge/scFindEd--nf-v0.1.0-purple?logo=github)](https://github.com/StatOVarI-lab/scFindEd-nf)
+[![Stable Version - v0.2.0](https://img.shields.io/badge/stable_version-v0.2.0-blue?logo=github)](https://github.com/StatOVarI-lab/scFindEd/releases/tag/v0.2.0)
+[![Dev Version - v0.3.0](https://img.shields.io/badge/dev_version-v0.3.0-blue?logo=github)](https://github.com/StatOVarI-lab/scFindEd/tree/dev)
+[![scFindEd-nf](https://img.shields.io/badge/scFindEd--nf-v0.2.0-purple?logo=github)](https://github.com/StatOVarI-lab/scFindEd-nf)
 
 [![Documentation](https://img.shields.io/badge/documentation-white?logo=googledocs)](https://github.com/StatOVarI-lab/scFindEd/blob/main/vignettes/primary-vignette.Rmd)
 
