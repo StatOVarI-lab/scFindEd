@@ -85,9 +85,11 @@ scFindEd
 1. Barcode Extraction                   2. Genotyping  
 ├── extract_identity_barcode_info()     ├── summarise_variants()
 ├── evaluate_optimal_barcode_flanks()   ├── identify_true_mutations()
-├── process_identity_barcodes()         ├── strip_mutations()
+├── process_identity_barcodes()         ├── strip_mutations() # Optional
 ├── identify_whitelisted_barocdes()     ├── plot_variant_summary()
-└── assign_identity_barcodes()          └── genotype_cells()
+└── assign_identity_barcodes()          ├── genotype_cells() # Under development
+                                        ├── call_identity_barcodes() # Under development
+                                        └── identify_frameshift_indels() # Under development
 
 3. Synthetic Data Generation
 └── generate_synthetic_experiment()
@@ -156,6 +158,18 @@ When adding new code:
 
 Please feel free to suggest changes or point out bugs using GitHub's [Issues](https://github.com/StatOVarI-lab/scFindEd/issues) system, and we will aim to address them where possible.
 
+## Contributions
+
+We want to thank each of the below authors who have contributed code, and time, to the project:
+- Miles Rowbottom (https://github.com/m-row1709).
+- Ruxandra Neatu (https://github.com/NeatuR).
+- Jamie Billington (https://github.com/jamieb63).
+- Magdalena Strauss (https://github.com/magStra), whose Saturation-seq software developed for NRF2 analysis laid the groundwork for several aspects of the scFindEd codebase, and thus has notable methods overlap $^{[3]}$. 
+
+The development of this repository has been AI-assisted, utilising several tools including Google Gemini, Claude Sonnet 5.5 and Claude Opus 5.5. In particular, AI models have assisted in acquiring efficiency gains, such as in `summarise_variants()`, and technical structuring of complex code, such as in `plot_variant_summary()`. 
+
+**All code has been thoroughly reviewed and tested by humans**. We ask that any and all contributions are fully human-reviewed prior to submission.
+
 ## Key Terms
 
 | Term | Definition |
@@ -173,4 +187,5 @@ $^{[1]}$ Cooper SE, Coelho MA, Strauss ME, Gontarczyk AM, Wu Q, Garnett MJ, Mari
 
 $^{[2]}$ Strauss ME, Waters AJ, Robertson H, Brendler-Spaeth T, Gontarczyk A, Gupta P, Kataria S, Gitterman D, Ntereke T, Wells L, Billington J, Bassett A, Cooper SE, Adams DJ. Saturation-seq integrates single-cell saturation genome editing and RNA-seq to quantify _NFE2L2_ (NRF2) variant effects. bioRxiv. 2026 Jul. doi: 10.64898/2026.06.30.735631.
 
+$^{[3]}$ Strauss ME. Saturation-seq. GitHub. 2026 Jun. URL: https://github.com/StatOVarI-lab/Saturation-seq.
 
