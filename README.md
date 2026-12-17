@@ -158,17 +158,21 @@ When adding new code:
 
 Please feel free to suggest changes or point out bugs using GitHub's [Issues](https://github.com/StatOVarI-lab/scFindEd/issues) system, and we will aim to address them where possible.
 
-## Contributions
+### AI-Assisted Development
+
+Generative AI tools, such as Google Gemini, Claude Sonnet 5.5 and Claude Opus 5.5, have been used during development of this project. In particular, AI models have assisted in acquiring efficiency gains, such as in `summarise_variants()`, and technical structuring of complex code, such as in `plot_variant_summary()`. All code included in the repository has been reviewed and validated by human contributors.
+
+For future pull requests containing AI-assisted or AI-generated code, contributors should disclose the use of AI in the pull request description and confirm that the submitted code has been human-reviewed and appropriately tested. Commit-level AI attribution is not required unless contributors wish to include it.
+
+By submitting a pull request, contributors are understood to take responsibility for the code they submit, including any AI-assisted content.
+
+### Contributions
 
 We want to thank each of the below authors who have contributed code, and time, to the project:
 - Miles Rowbottom (https://github.com/m-row1709).
 - Ruxandra Neatu (https://github.com/NeatuR).
 - Jamie Billington (https://github.com/jamieb63).
 - Magdalena Strauss (https://github.com/magStra), whose Saturation-seq software developed for NRF2 analysis laid the groundwork for several aspects of the scFindEd codebase, and thus has notable methods overlap $^{[3]}$. 
-
-The development of this repository has been AI-assisted, utilising several tools including Google Gemini, Claude Sonnet 5.5 and Claude Opus 5.5. In particular, AI models have assisted in acquiring efficiency gains, such as in `summarise_variants()`, and technical structuring of complex code, such as in `plot_variant_summary()`. 
-
-**All code has been thoroughly reviewed and tested by humans**. We ask that any and all contributions are fully human-reviewed prior to submission.
 
 ## Key Terms
 
