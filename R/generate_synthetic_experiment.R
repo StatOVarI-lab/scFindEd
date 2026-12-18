@@ -90,6 +90,7 @@ generate_synthetic_experiment <- function(
                                               sequencing_error_rate,
                                               cell_identity_barcode_assignment_skew,
                                               soup_fraction,
+                                              proportion_soup_in_real_cells,
                                               avg_sequencing_depth,
                                               total_cell_barcodes,
                                               total_whitelist_barcodes,
