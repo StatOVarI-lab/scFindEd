@@ -4,7 +4,14 @@
 \alias{assert_float}
 \title{Used to ensure an argument is a float}
 \usage{
-assert_float(argument, argument_name, min = 0, max = 1, inclusive_max = TRUE)
+assert_float(
+  argument,
+  argument_name,
+  min = 0,
+  max = 1,
+  inclusive_min = TRUE,
+  inclusive_max = TRUE
+)
 }
 \description{
 Used to ensure an argument is a float

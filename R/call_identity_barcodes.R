@@ -31,8 +31,12 @@
 #' respective amplicon, then the column `contains_edit` is marked `TRUE`.
 #'
 #' @param consistency_threshold Float that sets the threshold for the minimum
-#' number of cells in an identity barcode that must agree for a mutation to be
-#' accepted. Must be in the range `[0, 1]`.
+#' proportion of cells in an identity barcode that must agree for a mutation to
+#' be accepted. Must be in the range `[0, 1)`.
+#' @param wildtype_confidence_threshold Float that sets the threshold for the
+#' minimum proportion of cells in an identity barcode that must all be wildtype
+#' for the identity barcode to be assigned as a confident wildtype. Must be in
+#' the range `(0.5, 1]`.
 #'
 #' @inheritParams global_params source_dir sample_name panel_ID ploidy lower_CI_assignment_threshold output_dir verbose
 #'
@@ -49,6 +53,7 @@ call_identity_barcodes <- function(
   ploidy = "haploid",
   lower_CI_assignment_threshold = 0.7,
   consistency_threshold = 0.5,
+  wildtype_confidence_threshold = 0.9,
   output_dir = NULL,
   verbose = TRUE
 ) {
@@ -59,6 +64,7 @@ call_identity_barcodes <- function(
                                        ploidy,
                                        lower_CI_assignment_threshold,
                                        consistency_threshold,
+                                       wildtype_confidence_threshold,
                                        output_dir,
                                        verbose)
 
@@ -176,12 +182,13 @@ call_identity_barcodes <- function(
   # Assign genotypes
   barcode_calls <- barcode_calls |>
     dplyr::mutate(
+      WT_ratio = n_confident_WT / n_cells,
       genotype = dplyr::case_when(
-        !is.na(mutations)                ~ mutations,
-        n_confident_WT == n_cells        ~ "Confident WT",
-        n_confident_WT / n_cells >= 0.5  ~ "Non-Confident WT",
-        n_confident_WT / n_cells <  0.5  ~ "Non-Confident Mutant",
-        .default                         = NA
+        !is.na(mutations)                         ~ mutations,
+        WT_ratio >= wildtype_confidence_threshold ~ "Confident WT",
+        WT_ratio >= 0.5                           ~ "Non-Confident WT",
+        WT_ratio <  0.5                           ~ "Non-Confident Mutant",
+        .default                                  = NA
       )
     ) |>
     dplyr::select(identity_barcode, n_cells, genotype, contains_edit)

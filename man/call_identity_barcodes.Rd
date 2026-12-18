@@ -11,6 +11,7 @@ call_identity_barcodes(
   ploidy = "haploid",
   lower_CI_assignment_threshold = 0.7,
   consistency_threshold = 0.5,
+  wildtype_confidence_threshold = 0.9,
   output_dir = NULL,
   verbose = TRUE
 )
@@ -32,8 +33,13 @@ currently.}
 interval bound for assigning a confident haploid genotype.}
 
 \item{consistency_threshold}{Float that sets the threshold for the minimum
-number of cells in an identity barcode that must agree for a mutation to be
-accepted. Must be in the range \verb{[0, 1]}.}
+proportion of cells in an identity barcode that must agree for a mutation to
+be accepted. Must be in the range \verb{[0, 1)}.}
+
+\item{wildtype_confidence_threshold}{Float that sets the threshold for the
+minimum proportion of cells in an identity barcode that must all be wildtype
+for the identity barcode to be assigned as a confident wildtype. Must be in
+the range \verb{(0.5, 1]}.}
 
 \item{output_dir}{String containing the relative path to the directory that
 the output data should be exported to.}
