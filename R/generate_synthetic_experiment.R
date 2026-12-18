@@ -21,6 +21,9 @@
 #' @param soup_fraction Float that defines a proportion of additional reads that
 #' are simulate the 'soup' - reads that assign to both real and non-real cell
 #' barcodes but don't represent the ground truth for that cell. Default = 0.2.
+#' @param proportion_soup_in_real_cells Float that defines the proportion of the
+#' additional soup reads that are to be assigned to real cell barcodes as opposed
+#' to non-real cell barcodes. Default = 0.125.
 #' @param avg_sequencing_depth Integer that sets the average number of reads per
 #' amplicon per true cell_barcode. Default = 100.
 #' @param total_cell_barcodes Integer that fixes the number of true cells.
@@ -63,6 +66,7 @@ generate_synthetic_experiment <- function(
   sequencing_error_rate = 0.0003,
   cell_identity_barcode_assignment_skew = 0.4,
   soup_fraction = 0.2,
+  proportion_soup_in_real_cells = 0.125,
   avg_sequencing_depth = 100,
   total_cell_barcodes = 10000,
   total_whitelist_barcodes = 1000,
@@ -199,6 +203,7 @@ generate_synthetic_experiment <- function(
                                     identity_barcode_whitelists,
                                     ground_truth_table,
                                     somatic_mutation_rate,
+                                    proportion_soup_in_real_cells,
                                     total_identity_barcodes,
                                     soup_edit_rate = 0.05)
   if (verbose) cli::cli_process_done()
@@ -768,14 +773,12 @@ generate_soup_reads <- function(
   identity_barcode_whitelists,
   ground_truth_table,
   somatic_mutation_rate = 0.001,
+  proportion_soup_in_real_cells = 0.125,
   total_identity_barcodes = 3,
   soup_edit_rate = 0.05
 ) {
   n_soup_reads <- length(readnames)
   AmpIDs       <- design_summary[["AmpID"]]
-
-  # Sample cell_barcodes: default = 1/8 from true pool, 7/8 generated --
-  proportion_real_cells <- 1/8
 
   # Generate lookup table between readnames and AmpID
   readnames_AmpIDs <- dirichlet_readname_AmpID_assignment(readnames,
@@ -785,7 +788,7 @@ generate_soup_reads <- function(
   # Generate lookup table between readnames and cell_barcode
   soup_reads <- nbinom_soup_readname_cell_barcode_assignment(readnames_AmpIDs,
                                                              ground_truth_table,
-                                                             proportion_real_cells)
+                                                             proportion_soup_in_real_cells)
 
   # Assign each soup read to an amplicon at random
   soup_sequences <- character(n_soup_reads)
@@ -847,14 +850,14 @@ generate_soup_reads <- function(
 nbinom_soup_readname_cell_barcode_assignment <- function(
   readnames_AmpIDs,
   ground_truth_table,
-  proportion_real_cells,
+  proportion_soup_in_real_cells = 0.125,
   peak = 3,
   size = 3
 ) {
   n_soup_reads <- nrow(readnames_AmpIDs)
 
   # -- Sample cell_barcodes: default = 1/8 from true pool, 7/8 generated --
-  n_from_real_cells <- round(n_soup_reads * proportion_real_cells)
+  n_from_real_cells <- round(n_soup_reads * proportion_soup_in_real_cells)
   n_from_soup_cells <- n_soup_reads - n_from_real_cells
 
   # -- Real cell_barcodes --
