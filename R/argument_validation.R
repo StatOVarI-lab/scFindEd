@@ -27,15 +27,18 @@ assert_float <- function(
   argument_name,
   min = 0,
   max = 1,
+  inclusive_min = TRUE,
   inclusive_max = TRUE
 ) {
-  # Single check for if the value exceeds the max value - inclusive or not
+  # Check for if the value exceeds the max value, based on inclusivity
+  below_min   <- if (inclusive_min) argument < min else argument <= min
+  # Check for if the value exceeds the max value, based on inclusivity
   exceeds_max <- if (inclusive_max) argument > max else argument >= max
 
   if (!is.numeric(argument) || # Must be a number
       length(argument) != 1 || # Must be a single value
       is.na(argument) ||       # Must not be NA
-      argument < min ||        # Must be greater than or equal to min (0)
+      below_min ||             # Must be greater than or equal to min (0)
       exceeds_max              # Must be less    than or equal to max (1)
   ) {
     cli::cli_abort("{argument_name} must be a number between {min} and {max}.")
@@ -138,6 +141,7 @@ validate_call_identity_barcodes_args <- function(
   ploidy = "haploid",
   lower_CI_assignment_threshold = 0.7,
   consistency_threshold = 0.5,
+  wildtype_confidence_threshold = 0.9,
   output_dir = NULL,
   verbose = TRUE
 ) {
@@ -148,6 +152,7 @@ validate_call_identity_barcodes_args <- function(
   assert_string(ploidy, "ploidy")
   assert_float(lower_CI_assignment_threshold, "lower_CI_assignment_threshold", inclusive_max = FALSE)
   assert_float(consistency_threshold, "consistency_threshold", inclusive_max = FALSE)
+  assert_float(wildtype_confidence_threshold, "wildtype_confidence_threshold", min = 0.5, inclusive_min = FALSE)
   if (!is.null(output_dir)) assert_string(output_dir, "output_dir")
   assert_boolean(verbose, "verbose")
 
