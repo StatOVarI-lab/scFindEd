@@ -117,9 +117,7 @@ genotype_cells <- function(
     genotypes <- variant_counts |>
       # Join the global prior values
       dplyr::inner_join(global_prior, by = "variant") |>
-      dplyr::group_by(dplyr::across(dplyr::any_of(c("cell_barcode",
-                                                    "identity_barcode",
-                                                    "cell_count")))) |>
+      dplyr::group_by(cell_barcode, cell_count) |>
       dplyr::mutate(
         # Scale prior by alpha_0_estimate to obtain pseudocounts
         alpha_local = alpha_0_estimate * q_global,
@@ -139,8 +137,8 @@ genotype_cells <- function(
       dplyr::ungroup() |>
       dplyr::rename(variant_genotype = variant, variant_count = count) |>
       dplyr::select(dplyr::any_of(c("sample_id", "cell_barcode", "amp_id",
-                                    "identity_barcode", "variant_genotype",
-                                    "variant_count", "cell_count", "posterior_mean",
+                                    "variant_genotype", "variant_count",
+                                    "cell_count", "posterior_mean",
                                     "CI_confidence", "CI_lower", "CI_upper")))
 
     if (verbose) cli::cli_process_done()
@@ -197,22 +195,6 @@ genotype_cells <- function(
 
     cli::cli_alert_success(
       "{stringr::str_to_title(ploidy)} genotypes summary saved to: {normalizePath(output_dir)}.")
-  }
-
-  # -- Distribution of Cell Counts per Identity Barcode (only if plots_output_dir is specified) --
-  barcoded <- "identity_barcode" %in% colnames(haploid_summary)
-  if (barcoded && !is.null(plots_output_dir)) {
-    cell_distribution_plot <- cells_per_identity_barcode_plot(haploid_summary)
-
-    cell_distribution_plot_file_name <- paste0(sample_name, "_cells_per_identity_barcode.png")
-
-    # Optional file saving (only if plots_output_dir is provided)
-    if (!dir.exists(plots_output_dir)) dir.create(plots_output_dir, recursive = TRUE)
-    ggplot2::ggsave(file.path(plots_output_dir, cell_distribution_plot_file_name),
-                    plot = cell_distribution_plot,
-                    width = 8, height = 5, dpi = 300)
-
-    cli::cli_alert_success("{AmpID} posterior mean distribution plot exported to: {normalizePath(plots_output_dir)}")
   }
 
   return(haploid_summary)
@@ -280,14 +262,10 @@ haploid_genotype_assignment <- function(
   # Extract a list of edit genotypes
   edit_list <- design_summary_to_genotypes(design_summary_file)
 
-  # Assemble a data frame of all cell_barcodes and their identity_barcode
+  # Assemble a data frame of all cell_barcodes
   per_cell_genotypes <- dplyr::bind_rows(assigned_genotypes) |>
-    dplyr::distinct(dplyr::pick(dplyr::any_of(c("cell_barcode", "identity_barcode"))))
+    dplyr::distinct(cell_barcode)
   ID_cols <- colnames(per_cell_genotypes)
-  # Report if any cell_barcodes wrongly have multiple assignments
-  if (anyDuplicated(per_cell_genotypes[["cell_barcode"]]) > 0) {
-    cli::cli_alert_warning("Some cell_barcodes have multiple identity_barcode assignments.")
-  }
 
   # -- Pull across edit genotype assignments on every amplicon --
 
@@ -431,31 +409,6 @@ posterior_mean_distribution_plot <- function(
       y = "Frequency (Number of Cell Barcodes)"
     ) +
     ggplot2::scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, by = 0.2)) +
-    ggplot2::theme_minimal() +
-    ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
-
-  return(plot)
-}
-
-
-#' @keywords internal
-cells_per_identity_barcode_plot <- function(summary) {
-  # Count the number of unique cell_barcodes per identity_barcode
-  identity_barcode_cells <- summary |>
-    dplyr::group_by(identity_barcode) |>
-    dplyr::summarise(cells = length(unique(cell_barcode)))
-
-  plot_colour <- scales::brewer_pal(palette = "Set2")(1)
-
-  # Plot the distribution of the number of cell_barcodes per identity_barcode
-  plot <- ggplot2::ggplot(identity_barcode_cells, ggplot2::aes(x = cells)) +
-    ggplot2::geom_histogram(binwidth = 1, boundary = 0,
-                            fill = plot_colour, colour = "black") +
-    ggplot2::labs(
-      title = "Number of Cells per Identity Barcode",
-      x = "Number of Unique Cell Barcodes",
-      y = "Frequency (Number of Identity Barcode Combinatios)"
-    ) +
     ggplot2::theme_minimal() +
     ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
 
