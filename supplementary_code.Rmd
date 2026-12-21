@@ -106,7 +106,7 @@ assign_identity_barcodes(source_dir = "data/testing",
 summarise_variants(source_dir = "data/testing",
                    sample_name = "MB_barcoded",
                    panel_ID = "6915",
-                   barcoded = TRUE,
+                   paired = TRUE,
                    output_dir = "data/testing",
                    verbose = TRUE)
 ```
@@ -122,8 +122,6 @@ identify_true_mutations(source_dir = "data/testing",
                         panel_ID = "6915",
                         min_reads = 10,
                         true_mutation_proportion = 0.1,
-                        barcoded = TRUE,
-                        min_cells = 3,
                         output_dir = "data/testing",
                         verbose = TRUE)
 ```
@@ -183,7 +181,16 @@ plot_variant_summary(source_dir = "data/testing",
 plot_variant_summary(source_dir = "data/testing",
                      sample_name = "MB_barcoded",
                      panel_ID = "6915",
-                     barcode = "GCGTCGTCTCCGTCAGGT-1",
+                     cell_barcode = "GCGTCGTCTCCGTCAGGT-1",
+                     output_dir = "plots",
+                     verbose = TRUE)
+```
+
+```{r}
+plot_variant_summary(source_dir = "data/testing",
+                     sample_name = "MB_barcoded",
+                     panel_ID = "6915",
+                     identity_barcode = "BC1_37912_BC2_31_BC3_8",
                      output_dir = "plots",
                      verbose = TRUE)
 ```
@@ -193,11 +200,10 @@ plot_variant_summary(source_dir = "data/testing",
                      sample_name = "MB_barcoded",
                      panel_ID = "6915",
                      amplicon = "AMPL902649",
-                     barcode = "GCGTCGTCTCCGTCAGGT-1",
+                     identity_barcode = "BC1_37912_BC2_31_BC3_8",
                      output_dir = "plots",
                      verbose = TRUE)
 ```
-
 
 # genotype_cells.R
 
@@ -226,9 +232,12 @@ call_identity_barcodes(source_dir = "data/testing",
                        sample_name = "MB_barcoded",
                        panel_ID = "6915",
                        ploidy = "haploid",
+                       min_cells = 1,
                        lower_CI_assignment_threshold = 0.7,
                        consistency_threshold = 0.5,
+                       wildtype_confidence_threshold = 0.9,
                        output_dir = "data/testing",
+                       output_dir = "plots",
                        verbose = TRUE)
 ```
 
