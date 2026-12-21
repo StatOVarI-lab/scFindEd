@@ -166,10 +166,12 @@ validate_call_identity_barcodes_args <- function(
   sample_name,
   panel_ID,
   ploidy = "haploid",
+  min_cells = 1,
   lower_CI_assignment_threshold = 0.7,
   consistency_threshold = 0.5,
   wildtype_confidence_threshold = 0.9,
   output_dir = NULL,
+  plots_output_dir = NULL,
   verbose = TRUE
 ) {
   # -- Individual argument checks --
@@ -177,10 +179,12 @@ validate_call_identity_barcodes_args <- function(
   assert_string(sample_name, "sample_name")
   assert_string(panel_ID, "panel_ID")
   assert_string(ploidy, "ploidy")
+  assert_integer(min_cells, "min_cells")
   assert_float(lower_CI_assignment_threshold, "lower_CI_assignment_threshold", inclusive_max = FALSE)
   assert_float(consistency_threshold, "consistency_threshold", inclusive_max = FALSE)
   assert_float(wildtype_confidence_threshold, "wildtype_confidence_threshold", min = 0.5, inclusive_min = FALSE)
   if (!is.null(output_dir)) assert_string(output_dir, "output_dir")
+  if (!is.null(plots_output_dir)) assert_string(plots_output_dir, "plots_output_dir")
   assert_boolean(verbose, "verbose")
 
   invisible(TRUE)
