@@ -10,8 +10,6 @@ identify_true_mutations(
   panel_ID,
   min_reads = 10,
   true_mutation_proportion = 0.1,
-  barcoded = FALSE,
-  min_cells = NULL,
   output_dir = NULL,
   verbose = TRUE
 )
@@ -33,13 +31,6 @@ must appear in to be considered a 'true' mutation within it's cell. If
 \code{min_reads < 10}, then instead a mutation must strictly appear in more than
 one read.}
 
-\item{barcoded}{Boolean that tells the function whether the experiment
-utilises an identity barcode system.}
-
-\item{min_cells}{Minimum number of cells per identity barcode combination.
-Identity barcode combinations with fewer than \code{min_cells} cells will be
-filtered out. Required if \code{barcoded = TRUE}.}
-
 \item{output_dir}{String containing the relative path to the directory that
 the output data should be exported to.}
 
@@ -55,12 +46,6 @@ count, for each cell barcode.
 This function is used to trim the 'noisy' mutations from each variant,
 returning variant codes that contain only the likely 'true' mutations. A
 'noisy' mutation is one that appears in less than \code{true_mutation_proportion}
-of the reads in a cell.
-}
-\details{
-This function also filters variants for a minimum number of reads per cell
-\itemize{
-\item \code{min_reads}, and optionally for a minimum number of cells per identity
-barcode combination - \code{min_cells}.
-}
+of the reads in a cell. This function also filters variants for a minimum
+number of reads per cell - \code{min_reads}.
 }
