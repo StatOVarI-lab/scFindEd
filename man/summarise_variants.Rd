@@ -8,7 +8,6 @@ summarise_variants(
   source_dir,
   sample_name,
   panel_ID,
-  barcoded = FALSE,
   paired = TRUE,
   output_dir = NULL,
   verbose = TRUE
@@ -22,9 +21,6 @@ source data should be imported from.}
 type) for the experiment sample.}
 
 \item{panel_ID}{String containing the ID number for the design summary panel.}
-
-\item{barcoded}{Boolean that tells the function whether the experiment
-utilises an identity barcode system.}
 
 \item{paired}{Boolean that tells the function whether the fragment mutations
 file contains paired R1/R2 reads (\verb{r1_*} and \verb{r2_*} columns, the default) or
@@ -53,6 +49,5 @@ Alternatively, if \code{paired = FALSE}, reads are expected to arrive already
 merged into one consensus sequence per fragment (R1/R2 disagreements having
 been resolved upstream at the base level, appearing as "N" no-call bases), so
 a single HGVSc code is calculated per fragment and no R1/R2 merging is done.
-These variants are then collapsed per cell barcode, and the cell barcode is
-matched to its corresponding identity barcode combination.
+These variants are then collapsed per cell barcode.
 }
