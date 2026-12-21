@@ -205,7 +205,7 @@ call_identity_barcodes <- function(
     n_contains_edit <- sum(barcode_calls[["contains_edit"]], na.rm = TRUE)
 
     cli::cli_alert_info("Mutated identity barcodes: {n_mutants} / {total_identity_barcodes}")
-    cli::cli_alert_info("Edted identity barcodes: {n_contains_edit} / {total_identity_barcodes}")
+    cli::cli_alert_info("Edited identity barcodes: {n_contains_edit} / {total_identity_barcodes}")
     cli::cli_alert_info("Confident WT identity barcodes: {n_confident_WTs} / {total_identity_barcodes}")
   }
 
