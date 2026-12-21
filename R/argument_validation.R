@@ -102,6 +102,37 @@ validate_identify_true_mutations_args <- function(
 
 
 #' @keywords internal
+validate_plot_variant_summary_args <- function(
+  source_dir,
+  sample_name,
+  panel_ID,
+  amplicon = NULL,
+  cell_barcode = NULL,
+  identity_barcode = NULL,
+  output_dir = NULL,
+  verbose = TRUE
+) {
+  # -- Individual argument checks --
+  assert_string(source_dir, "source_dir")
+  assert_string(sample_name, "sample_name")
+  assert_string(panel_ID, "panel_ID")
+  if (!is.null(amplicon)) assert_string(amplicon, "amplicon")
+  if (!is.null(cell_barcode)) assert_string(cell_barcode, "cell_barcode")
+  if (!is.null(identity_barcode)) assert_string(identity_barcode, "identity_barcode")
+  if (!is.null(output_dir)) assert_string(output_dir, "output_dir")
+  assert_boolean(verbose, "verbose")
+
+  # -- Combinatorial / Specific argument checks --
+
+  if (!is.null(cell_barcode) & !is.null(identity_barcode)) {
+    cli::cli_abort("May only specify either of cell_barcode / identity_barcode.")
+  }
+
+  invisible(TRUE)
+}
+
+
+#' @keywords internal
 validate_genotype_cells_args<- function(
   source_dir,
   sample_name,

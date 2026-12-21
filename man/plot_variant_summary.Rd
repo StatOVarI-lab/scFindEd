@@ -9,7 +9,8 @@ plot_variant_summary(
   sample_name,
   panel_ID,
   amplicon = NULL,
-  barcode = NULL,
+  cell_barcode = NULL,
+  identity_barcode = NULL,
   output_dir = NULL,
   verbose = TRUE
 )
@@ -26,9 +27,12 @@ type) for the experiment sample.}
 \item{amplicon}{A string containing the amplicon ID (AmpID), to be used when
 generating a plot for a specific amplicon.}
 
-\item{barcode}{A string containing the cell barcode / identity barcode
-combination, to be used when generating plot(s) only for a specific cell /
-identity barcode combination subset.}
+\item{cell_barcode}{A string containing the cell barcode, to be used when
+generating plot(s) only for a specific cell barcode subset.}
+
+\item{identity_barcode}{A string containing the identity barcode combination,
+to be used when generating plot(s) only for a specific identity barcode
+combination subset.}
 
 \item{output_dir}{String containing the relative path to the directory that
 the output data should be exported to.}
