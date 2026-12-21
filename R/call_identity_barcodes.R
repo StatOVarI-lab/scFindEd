@@ -8,10 +8,12 @@
 #' genotypes are considered independently for whether they meet the threshold
 #' for being assigned as part of the overall genotype.
 #'
-#' The `consistency_threshold` argument determines how many cells need to contain
-#' a mutation in its most probable genotype for the mutation to be included in
-#' the identity barcode's genotype. For example, at the default value of `0.5`,
-#' explicitly more than 50% of cells must contain the mutation.
+#' `min_cells` describes the minimum number of cells that must share the same
+#' identity barcode for that identity barcode to be retained; the default value
+#' is `1`. The `consistency_threshold` argument then determines how many cells
+#' need to contain a mutation in its most probable genotype for the mutation to
+#' be included in the identity barcode's genotype. For example, at the default
+#' value of `0.5`, explicitly more than 50% of cells must contain the mutation.
 #'
 #' Currently, the `lower_CI_assignment_threshold` parameter is used exclusively
 #' for identity barcodes with only one cell. These barcodes require more
@@ -30,6 +32,9 @@
 #' laid out in the design summary; if a genotype matches an edit on the
 #' respective amplicon, then the column `contains_edit` is marked `TRUE`.
 #'
+#' @param min_cells Minimum number of cells per identity barcode combination.
+#' Identity barcode combinations with fewer than `min_cells` cells will be
+#' filtered out.
 #' @param consistency_threshold Float that sets the threshold for the minimum
 #' proportion of cells in an identity barcode that must agree for a mutation to
 #' be accepted. Must be in the range `[0, 1)`.
@@ -38,7 +43,7 @@
 #' for the identity barcode to be assigned as a confident wildtype. Must be in
 #' the range `(0.5, 1]`.
 #'
-#' @inheritParams global_params source_dir sample_name panel_ID ploidy lower_CI_assignment_threshold output_dir verbose
+#' @inheritParams global_params source_dir sample_name panel_ID ploidy lower_CI_assignment_threshold output_dir plots_output_dir verbose
 #'
 #' @return Exports an identity barcode genotypes file, which contains a row for
 #' each unique identity barcode, and describes the number of cells assigned to
@@ -51,10 +56,12 @@ call_identity_barcodes <- function(
   sample_name,
   panel_ID,
   ploidy = "haploid",
+  min_cells = 1,
   lower_CI_assignment_threshold = 0.7,
   consistency_threshold = 0.5,
   wildtype_confidence_threshold = 0.9,
   output_dir = NULL,
+  plots_output_dir = NULL,
   verbose = TRUE
 ) {
   # -- Ensure all provided arguments are valid --
@@ -62,10 +69,12 @@ call_identity_barcodes <- function(
                                        sample_name,
                                        panel_ID,
                                        ploidy,
+                                       min_cells,
                                        lower_CI_assignment_threshold,
                                        consistency_threshold,
                                        wildtype_confidence_threshold,
                                        output_dir,
+                                       plots_output_dir,
                                        verbose)
 
   # -- Import SNP Summary --
@@ -75,16 +84,61 @@ call_identity_barcodes <- function(
                                                     design_summary_file_name,
                                                     verbose)
 
-  # -- Import genotype summary --
+  # -- Import Barcode System --
 
+  barcode_system_file_name <- paste0(sample_name, "_barcode_system.csv")
+  barcode_system <- import_barcode_system(source_dir,
+                                          barcode_system_file_name,
+                                          verbose)
+
+  # -- Import genotype summary --
   genotype_summary_file_name <- paste0(sample_name, "_haploid_genotypes_summary.csv")
   genotypes_summary <- import_haploid_genotypes_summary(source_dir,
                                                         genotype_summary_file_name,
                                                         verbose)
 
-  if (verbose) cli::cli_process_start(msg = "Summarising mutations & edits...",
-                                      msg_done = "Mutations & edits summarised.")
+  # -- Attach Barcode System to Genotype Summary and filter by min_cells --
 
+  if (verbose) cli::cli_process_start(msg = "Removing identity barcode combinations with fewer than {min_cells} cells...",
+                                      msg_done = "Identity barcode combinations with fewer than {min_cells} cells removed.")
+
+  pre_filter_cells <- length(unique(genotypes_summary[["cell_barcode"]]))
+  genotypes_summary <- genotypes_summary |>
+    dplyr::filter(cell_barcode %in% barcode_system[["cell_barcode"]]) |>
+    dplyr::left_join(barcode_system |>
+                       dplyr::select(cell_barcode, identity_barcode = all_BCs),
+                     by = "cell_barcode") |>
+    dplyr::group_by(identity_barcode) |>
+    dplyr::filter(dplyr::n_distinct(cell_barcode) >= min_cells) |>
+    dplyr::ungroup()
+
+  if (verbose) {
+    cli::cli_process_done()
+    retained_cells  <- length(unique(genotypes_summary$cell_barcode))
+    pre_filter_iBCs <- length(unique(barcode_system[["all_BCs"]]))
+    retained_iBCs   <- length(unique(genotypes_summary$identity_barcode))
+    cli::cli_alert_info("Cell barcodes retained: {retained_cells} / {pre_filter_cells}")
+    cli::cli_alert_info("Identity barcodes retained: {retained_iBCs} / {pre_filter_iBCs}")
+    cli::cli_process_start(msg = "Summarising mutations & edits...",
+                           msg_done = "Mutations & edits summarised.")
+  }
+
+  # -- Distribution of Cell Counts per Identity Barcode (only if plots_output_dir is specified) --
+  if (!is.null(plots_output_dir)) {
+    cell_distribution_plot <- cells_per_identity_barcode_plot(genotypes_summary)
+
+    cell_distribution_plot_file_name <- paste0(sample_name, "_cells_per_identity_barcode.png")
+
+    # Optional file saving (only if plots_output_dir is provided)
+    if (!dir.exists(plots_output_dir)) dir.create(plots_output_dir, recursive = TRUE)
+    ggplot2::ggsave(file.path(plots_output_dir, cell_distribution_plot_file_name),
+                    plot = cell_distribution_plot,
+                    width = 8, height = 5, dpi = 300)
+
+    cli::cli_alert_success("Histogram of cell barcodes per identity barcode exported to: {normalizePath(plots_output_dir)}")
+  }
+
+  # -- Assign Consensus Genotypes --
 
   # Extract a list of edit genotypes
   edit_list <- design_summary_to_genotypes(design_summary_file)
@@ -140,7 +194,11 @@ call_identity_barcodes <- function(
         verbose
       )
     }
-    combined_genotype_summaries <- dplyr::bind_rows(AmpID_genotype_summaries)
+    combined_genotype_summaries <- dplyr::bind_rows(AmpID_genotype_summaries) |>
+      # Attach identity barcodes
+      dplyr::left_join(barcode_system |>
+                         dplyr::select(cell_barcode, identity_barcode = all_BCs),
+                       by = "cell_barcode")
 
     one_cell_only_mutations <- one_cell_only_mutations |>
       dplyr::mutate(variant = stringi::stri_replace_first_regex(mutation, "^.*?:", "")) |>
@@ -205,7 +263,7 @@ call_identity_barcodes <- function(
     n_contains_edit <- sum(barcode_calls[["contains_edit"]], na.rm = TRUE)
 
     cli::cli_alert_info("Mutated identity barcodes: {n_mutants} / {total_identity_barcodes}")
-    cli::cli_alert_info("Edted identity barcodes: {n_contains_edit} / {total_identity_barcodes}")
+    cli::cli_alert_info("Edited identity barcodes: {n_contains_edit} / {total_identity_barcodes}")
     cli::cli_alert_info("Confident WT identity barcodes: {n_confident_WTs} / {total_identity_barcodes}")
   }
 
@@ -224,5 +282,29 @@ call_identity_barcodes <- function(
   }
 }
 
+
+#' @keywords internal
+cells_per_identity_barcode_plot <- function(summary) {
+  # Count the number of unique cell_barcodes per identity_barcode
+  identity_barcode_cells <- summary |>
+    dplyr::group_by(identity_barcode) |>
+    dplyr::summarise(cells = length(unique(cell_barcode)))
+
+  plot_colour <- scales::brewer_pal(palette = "Set2")(1)
+
+  # Plot the distribution of the number of cell_barcodes per identity_barcode
+  plot <- ggplot2::ggplot(identity_barcode_cells, ggplot2::aes(x = cells)) +
+    ggplot2::geom_histogram(binwidth = 1, boundary = 0,
+                            fill = plot_colour, colour = "black") +
+    ggplot2::labs(
+      title = "Number of Cells per Identity Barcode",
+      x = "Number of Unique Cell Barcodes",
+      y = "Frequency (Number of Identity Barcode Combinatios)"
+    ) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
+
+  return(plot)
+}
 
 

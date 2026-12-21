@@ -69,11 +69,9 @@ strip_mutations <- function(
       )
     ) |>
     dplyr::rename(merged_HGVSc = merged_HGVSc_stripped) |>
-    dplyr::group_by(dplyr::across(dplyr::any_of(c(
-      "sample_id", "cell_barcode", "amp_id", "identity_barcode", "cell_count", "merged_HGVSc")))) |>
+    dplyr::group_by(sample_id, cell_barcode, amp_id, cell_count, merged_HGVSc) |>
     dplyr::summarise(count = sum(count, na.rm = TRUE), .groups = "drop") |>
-    dplyr::arrange(dplyr::across(dplyr::any_of(c("identity_barcode", "cell_barcode"))),
-                   dplyr::desc(count))
+    dplyr::arrange(cell_barcode, dplyr::desc(count))
 
   if (verbose) cli::cli_process_done()
 

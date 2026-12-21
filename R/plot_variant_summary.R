@@ -8,9 +8,11 @@
 #'
 #' @param amplicon A string containing the amplicon ID (AmpID), to be used when
 #' generating a plot for a specific amplicon.
-#' @param barcode A string containing the cell barcode / identity barcode
-#' combination, to be used when generating plot(s) only for a specific cell /
-#' identity barcode combination subset.
+#' @param cell_barcode A string containing the cell barcode, to be used when
+#' generating plot(s) only for a specific cell barcode subset.
+#' @param identity_barcode A string containing the identity barcode combination,
+#' to be used when generating plot(s) only for a specific identity barcode
+#' combination subset.
 #'
 #' @inheritParams global_params source_dir sample_name panel_ID output_dir verbose
 #'
@@ -24,10 +26,22 @@ plot_variant_summary <- function(
   sample_name,
   panel_ID,
   amplicon = NULL,
-  barcode = NULL,
+  cell_barcode = NULL,
+  identity_barcode = NULL,
   output_dir = NULL,
   verbose = TRUE
 ) {
+  # -- Ensure all provided arguments are valid --
+
+  validate_plot_variant_summary_args(source_dir,
+                                     sample_name,
+                                     panel_ID,
+                                     amplicon,
+                                     cell_barcode,
+                                     identity_barcode,
+                                     output_dir,
+                                     verbose)
+
   # Import SNP summary
   design_summary_file_name <- paste0(panel_ID, "_design_summary_joined.csv")
   design_summary_file <- import_design_summary_info(source_dir,
@@ -50,6 +64,14 @@ plot_variant_summary <- function(
   # Extract unique reference amplicon sequences
   reference_seqs <- unique(design_summary_file$amplicon_seq)
 
+  # Import Barcode System (optional)
+  if (!is.null(identity_barcode)) {
+    barcode_system_file_name <- paste0(sample_name, "_barcode_system.csv")
+    barcode_system <- import_barcode_system(source_dir,
+                                            barcode_system_file_name,
+                                            verbose)
+  }
+
   # -- Repeat for each amplicon... --
 
   for (i in 1:n_amplicons) {
@@ -65,27 +87,33 @@ plot_variant_summary <- function(
                                             true_mutations_file_name,
                                             verbose)
 
+    # Attach Barcode System (optional)
+    if (!is.null(identity_barcode)) {
+      true_mutations <- true_mutations |>
+        dplyr::filter(cell_barcode %in% barcode_system[["cell_barcode"]]) |>
+        dplyr::left_join(barcode_system |>
+                           dplyr::select(cell_barcode, identity_barcode = all_BCs),
+                         by = "cell_barcode")
+    }
+
     # Check for presence of cell_barcode / identity_barcode
-    if (!is.null(barcode)) {
-      if (!"identity_barcode" %in% names(true_mutations)) {
-        if (!barcode %in% true_mutations[["cell_barcode"]]) {
-          # Skip to next amplicon if not present
-          cli::cli_alert_warning("{barcode} is not a valid cell barcode in {AmpID}.")
-          next
-        }
-      } else {
-        if (!barcode %in% true_mutations[["cell_barcode"]] &
-            !barcode %in% true_mutations[["identity_barcode"]]) {
-          # Skip to next amplicon if not present
-          cli::cli_alert_warning("{barcode} is not a valid cell/identity barcode in {AmpID}.")
-          next
-        }
+    if (!is.null(cell_barcode)) {
+      if (!cell_barcode %in% true_mutations[["cell_barcode"]]) {
+        # Skip to next amplicon if not present
+        cli::cli_alert_warning("{cell_barcode} is not a valid cell barcode in {AmpID}.")
+        next
+      }
+    } else if (!is.null(identity_barcode)) {
+      if (!identity_barcode %in% true_mutations[["identity_barcode"]]) {
+        # Skip to next amplicon if not present
+        cli::cli_alert_warning("{identity_barcode} is not a valid identity barcode in {AmpID}.")
+        next
       }
     }
 
     # -- Select Variants --
 
-    variant_data <- select_variants(true_mutations, AmpID, barcode, verbose)
+    variant_data <- select_variants(true_mutations, AmpID, cell_barcode, identity_barcode, verbose)
 
     # -- Structure Alignment Levels --
 
@@ -97,11 +125,9 @@ plot_variant_summary <- function(
     y_axis_levels <- c(standalone_ref, gap_separator, variant_data$variant)
 
     # Create a clean lookup vector to format the y-axis labels later
-    axis_label_lookup <- c(
-      "Reference Amplicon",
-      "",
-      variant_data$display_label
-    )
+    axis_label_lookup <- c("Reference Amplicon",
+                           "",
+                           variant_data$display_label)
     names(axis_label_lookup) <- y_axis_levels
 
     # -- Compile Alignments --
@@ -127,7 +153,8 @@ plot_variant_summary <- function(
 
     variant_summary_plot <- construct_variant_summary_plot(compiled_alignments,
                                                            AmpID,
-                                                           barcode,
+                                                           cell_barcode,
+                                                           identity_barcode,
                                                            y_axis_levels,
                                                            axis_label_lookup,
                                                            informative_window_coordinates,
@@ -139,13 +166,19 @@ plot_variant_summary <- function(
       variant_summary_plot_file_name <- paste0(sample_name, "_", AmpID,
                                                "_variant_summary.png")
 
-      # Create sub-directory only if barcode is defined
-      if (!is.null(barcode)) {
-        if (!dir.exists(paste0(output_dir, "/", barcode))) {
-          dir.create(paste0(output_dir, "/", barcode), recursive = TRUE)
+      # Create sub-directory only if cell / identity barcode is defined
+      if (!is.null(cell_barcode)) {
+        if (!dir.exists(paste0(output_dir, "/", cell_barcode))) {
+          dir.create(paste0(output_dir, "/", cell_barcode), recursive = TRUE)
         }
         variant_summary_plot_file_name <- paste0(
-          barcode, "/", variant_summary_plot_file_name)
+          cell_barcode, "/", variant_summary_plot_file_name)
+      } else if (!is.null(identity_barcode)) {
+        if (!dir.exists(paste0(output_dir, "/", identity_barcode))) {
+          dir.create(paste0(output_dir, "/", identity_barcode), recursive = TRUE)
+        }
+        variant_summary_plot_file_name <- paste0(
+          identity_barcode, "/", variant_summary_plot_file_name)
       }
 
       # Dynamically adjust plot height based on the number of variants
@@ -173,27 +206,18 @@ plot_variant_summary <- function(
 select_variants <- function(
   true_mutations,
   AmpID,
-  barcode,
+  cell_barcode,
+  identity_barcode,
   verbose
 ) {
   if (verbose) cli::cli_process_start(msg = "Filtering and selecting variants...",
                                       msg_done = "Variants filtered and selected.")
 
-  # if (is.null(barcode)) {
-  #   # Remove wildtypes, only if not filtering by barcode
-  #   true_mutations <- true_mutations |>
-  #     dplyr::filter(merged_HGVSc != "WT")
-  # }
-
-  # If barcode IS defined, filter for only cell_barcode / identity_barcode == barcode
-  if (!is.null(barcode)) {
-    if (barcode %in% true_mutations[["cell_barcode"]]) {
-      true_mutations <- dplyr::filter(true_mutations, cell_barcode == barcode)
-    } else if ("identity_barcode" %in% names(true_mutations)) {
-      if (barcode %in% true_mutations[["identity_barcode"]]) {
-        true_mutations <- dplyr::filter(true_mutations, identity_barcode == barcode)
-      }
-    }
+  # If a barcode is provided, filter for only variants for that cell / identity barcode
+  if (!is.null(cell_barcode)) {
+    true_mutations <- dplyr::filter(true_mutations, cell_barcode == cell_barcode)
+  } else if (!is.null(identity_barcode)) {
+    true_mutations <- dplyr::filter(true_mutations, identity_barcode == identity_barcode)
   }
 
   # Calculate counts and proportions of each variant, as well as a total count
@@ -261,7 +285,8 @@ compile_alignments <- function(
 construct_variant_summary_plot <- function(
   compiled_alignments,
   AmpID,
-  barcode,
+  cell_barcode,
+  identity_barcode,
   y_axis_levels,
   axis_label_lookup,
   informative_window_coordinates,
@@ -274,8 +299,10 @@ construct_variant_summary_plot <- function(
 
   # Variably define plot title
   plot_title <- AmpID
-  if (!is.null(barcode)) {
-    plot_title <- paste0(plot_title, " - ", barcode)
+  if (!is.null(cell_barcode)) {
+    plot_title <- paste0(plot_title, " - ", cell_barcode)
+  } else if (!is.null(identity_barcode)) {
+    plot_title <- paste0(plot_title, " - ", identity_barcode)
   }
 
   # Grab colour palettes

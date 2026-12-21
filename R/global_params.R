@@ -8,8 +8,6 @@
 #' @param identity_AmpID String or vector containing the amplicon ID(s) (AmpID)
 #' for the amplicon(s) that contains the inserted identity barcode(s).
 #' @param min_reads Quality control threshold: minimum number of reads.
-#' @param barcoded Boolean that tells the function whether the experiment
-#' utilises an identity barcode system.
 #' @param ploidy Character string that defines whether genotyping shoud be
 #' consider as haploid or diploid. Note that only haploidy is fully implemented
 #' currently.

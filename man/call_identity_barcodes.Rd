@@ -9,10 +9,12 @@ call_identity_barcodes(
   sample_name,
   panel_ID,
   ploidy = "haploid",
+  min_cells = 1,
   lower_CI_assignment_threshold = 0.7,
   consistency_threshold = 0.5,
   wildtype_confidence_threshold = 0.9,
   output_dir = NULL,
+  plots_output_dir = NULL,
   verbose = TRUE
 )
 }
@@ -29,6 +31,10 @@ type) for the experiment sample.}
 consider as haploid or diploid. Note that only haploidy is fully implemented
 currently.}
 
+\item{min_cells}{Minimum number of cells per identity barcode combination.
+Identity barcode combinations with fewer than \code{min_cells} cells will be
+filtered out.}
+
 \item{lower_CI_assignment_threshold}{Float that sets the minimum lower credible
 interval bound for assigning a confident haploid genotype.}
 
@@ -43,6 +49,9 @@ the range \verb{(0.5, 1]}.}
 
 \item{output_dir}{String containing the relative path to the directory that
 the output data should be exported to.}
+
+\item{plots_output_dir}{String containing the relative path to the directory
+that the output quality control plots should be exported to.}
 
 \item{verbose}{Boolean that determines whether detailed outputs should be
 printed.}
@@ -63,10 +72,12 @@ Each mutation that exists within all of the constituent cells' most probable
 genotypes are considered independently for whether they meet the threshold
 for being assigned as part of the overall genotype.
 
-The \code{consistency_threshold} argument determines how many cells need to contain
-a mutation in its most probable genotype for the mutation to be included in
-the identity barcode's genotype. For example, at the default value of \code{0.5},
-explicitly more than 50\% of cells must contain the mutation.
+\code{min_cells} describes the minimum number of cells that must share the same
+identity barcode for that identity barcode to be retained; the default value
+is \code{1}. The \code{consistency_threshold} argument then determines how many cells
+need to contain a mutation in its most probable genotype for the mutation to
+be included in the identity barcode's genotype. For example, at the default
+value of \code{0.5}, explicitly more than 50\% of cells must contain the mutation.
 
 Currently, the \code{lower_CI_assignment_threshold} parameter is used exclusively
 for identity barcodes with only one cell. These barcodes require more

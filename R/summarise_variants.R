@@ -11,10 +11,9 @@
 #' merged into one consensus sequence per fragment (R1/R2 disagreements having
 #' been resolved upstream at the base level, appearing as "N" no-call bases), so
 #' a single HGVSc code is calculated per fragment and no R1/R2 merging is done.
-#' These variants are then collapsed per cell barcode, and the cell barcode is
-#' matched to its corresponding identity barcode combination.
+#' These variants are then collapsed per cell barcode.
 #'
-#' @inheritParams global_params source_dir sample_name panel_ID barcoded output_dir verbose
+#' @inheritParams global_params source_dir sample_name panel_ID output_dir verbose
 #' @param paired Boolean that tells the function whether the fragment mutations
 #' file contains paired R1/R2 reads (`r1_*` and `r2_*` columns, the default) or
 #' reads already merged into one sequence per fragment (single `pos`, `cigar`,
@@ -30,7 +29,6 @@ summarise_variants <- function(
   source_dir,
   sample_name,
   panel_ID,
-  barcoded = FALSE,
   paired = TRUE,
   output_dir = NULL,
   verbose = TRUE
@@ -41,15 +39,6 @@ summarise_variants <- function(
   design_summary_file <- import_design_summary_info(source_dir,
                                                     design_summary_file_name,
                                                     verbose)
-
-  # -- Import Barcode System (optional) --
-
-  if (barcoded) {
-    barcode_system_file_name <- paste0(sample_name, "_barcode_system.csv")
-    barcode_system <- import_barcode_system(source_dir,
-                                            barcode_system_file_name,
-                                            verbose)
-  }
 
   # Extract unique amplicon IDs and unique reference amplicon sequences
   amplicon_list <- unique(design_summary_file[["AmpID"]])
@@ -176,38 +165,10 @@ summarise_variants <- function(
       dplyr::group_by(sample_id, cell_barcode, amp_id, merged_HGVSc) |>
       dplyr::summarise(count = sum(n_fragments, na.rm = TRUE), .groups = "drop")
 
-    # -- Assign Identity Barcode Combinations (optional) --
-
-    if (barcoded) {
-      if (verbose) {
-        cli::cli_process_done()
-        cli::cli_process_start(msg = "Linking cell barcodes to identity barcode combination...",
-                               msg_done = "Cells linked to identity barcode combination.")
-      }
-
-      n_cells_pre_filter <- length(unique(variant_summary$cell_barcode))
-
-      # Filter for only cell barcodes that have an assigned identity barcode combination
-      # then match cell barcodes to attach the identity barcode column to variant_summary
-      variant_summary <- variant_summary |>
-        dplyr::filter(cell_barcode %in% barcode_system$cell_barcode) |>
-        dplyr::left_join(barcode_system |>
-                           dplyr::select(cell_barcode, all_BCs),
-                         by = "cell_barcode") |>
-        dplyr::rename(identity_barcode = all_BCs)
-
-      n_cells_post_filter <- length(unique(variant_summary$cell_barcode))
-
-      if (verbose) {
-        cli::cli_process_done()
-        cli::cli_alert_info("Number of cells retained after assigning identity barcodes: {n_cells_post_filter} out of {n_cells_pre_filter}.")
-      }
-    } else {
-      if (verbose) {
-        cli::cli_process_done()
-        n_cells <- length(unique(variant_summary$cell_barcode))
-        cli::cli_alert_info("Number of cells retained: {n_cells}.")
-      }
+    if (verbose) {
+      cli::cli_process_done()
+      n_cells <- length(unique(variant_summary$cell_barcode))
+      cli::cli_alert_info("Number of cells retained: {n_cells}.")
     }
 
     # -- Optional file saving (only if output_dir is specified) --

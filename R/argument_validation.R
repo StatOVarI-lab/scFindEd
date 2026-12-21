@@ -85,8 +85,6 @@ validate_identify_true_mutations_args <- function(
   panel_ID,
   min_reads = 10,
   true_mutation_proportion = 0.1,
-  barcoded = FALSE,
-  min_cells = NULL,
   output_dir = NULL,
   verbose = TRUE
 ) {
@@ -96,10 +94,39 @@ validate_identify_true_mutations_args <- function(
   assert_string(panel_ID, "panel_ID")
   assert_integer(min_reads, "min_reads", min = 3)
   assert_float(true_mutation_proportion, "true_mutation_proportion", inclusive_max = FALSE)
-  assert_boolean(barcoded, "barcoded")
-  if (!is.null(min_cells)) assert_integer(min_cells, "min_cells")
   if (!is.null(output_dir)) assert_string(output_dir, "output_dir")
   assert_boolean(verbose, "verbose")
+
+  invisible(TRUE)
+}
+
+
+#' @keywords internal
+validate_plot_variant_summary_args <- function(
+  source_dir,
+  sample_name,
+  panel_ID,
+  amplicon = NULL,
+  cell_barcode = NULL,
+  identity_barcode = NULL,
+  output_dir = NULL,
+  verbose = TRUE
+) {
+  # -- Individual argument checks --
+  assert_string(source_dir, "source_dir")
+  assert_string(sample_name, "sample_name")
+  assert_string(panel_ID, "panel_ID")
+  if (!is.null(amplicon)) assert_string(amplicon, "amplicon")
+  if (!is.null(cell_barcode)) assert_string(cell_barcode, "cell_barcode")
+  if (!is.null(identity_barcode)) assert_string(identity_barcode, "identity_barcode")
+  if (!is.null(output_dir)) assert_string(output_dir, "output_dir")
+  assert_boolean(verbose, "verbose")
+
+  # -- Combinatorial / Specific argument checks --
+
+  if (!is.null(cell_barcode) & !is.null(identity_barcode)) {
+    cli::cli_abort("May only specify either of cell_barcode / identity_barcode.")
+  }
 
   invisible(TRUE)
 }
@@ -139,10 +166,12 @@ validate_call_identity_barcodes_args <- function(
   sample_name,
   panel_ID,
   ploidy = "haploid",
+  min_cells = 1,
   lower_CI_assignment_threshold = 0.7,
   consistency_threshold = 0.5,
   wildtype_confidence_threshold = 0.9,
   output_dir = NULL,
+  plots_output_dir = NULL,
   verbose = TRUE
 ) {
   # -- Individual argument checks --
@@ -150,10 +179,12 @@ validate_call_identity_barcodes_args <- function(
   assert_string(sample_name, "sample_name")
   assert_string(panel_ID, "panel_ID")
   assert_string(ploidy, "ploidy")
+  assert_integer(min_cells, "min_cells")
   assert_float(lower_CI_assignment_threshold, "lower_CI_assignment_threshold", inclusive_max = FALSE)
   assert_float(consistency_threshold, "consistency_threshold", inclusive_max = FALSE)
   assert_float(wildtype_confidence_threshold, "wildtype_confidence_threshold", min = 0.5, inclusive_min = FALSE)
   if (!is.null(output_dir)) assert_string(output_dir, "output_dir")
+  if (!is.null(plots_output_dir)) assert_string(plots_output_dir, "plots_output_dir")
   assert_boolean(verbose, "verbose")
 
   invisible(TRUE)
