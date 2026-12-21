@@ -237,7 +237,7 @@ call_identity_barcodes(source_dir = "data/testing",
                        consistency_threshold = 0.5,
                        wildtype_confidence_threshold = 0.9,
                        output_dir = "data/testing",
-                       output_dir = "plots",
+                       plots_output_dir = "plots",
                        verbose = TRUE)
 ```
 

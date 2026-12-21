@@ -190,7 +190,9 @@ assign_identity_barcodes(source_dir = "data",
 
 This function calculates the codes for both the R1 and R2 reads on each amplicon for each mutation in HGVSc nomenclature (e.g. `"c.{pos}{ref}>{alt}"`), using the data provided in the amplicon's read fragments file. It exploits read `pos`, `cigar`, `nm`, `md` and `seq` information to determine a single code that describes the difference between each read and the reference amplicon.
 
-The two HGVSc codes are then merged, as long as they are concordant across the region that they paired reads overlap, to produce a single code that describes a unique variant. These variants are then collapsed per cell barcode. If `barcoded = TRUE`, the cell barcode is subsequently matched to its corresponding identity barcode combination (using `{sample_name}_barcode_system.csv`).
+The two HGVSc codes are then merged, as long as they are concordant across the region that they paired reads overlap, to produce a single code that describes a unique variant. These variants are then collapsed per cell barcode. 
+
+`paired` is a recent addition to this function; when `FALSE` it allows the function to non-paired end reads, performing HGVSc code calculation just once and bypassing merging altogether. 
 
 **Output**: If `output_dir` is defined, this function exports the variant summary file for each amplicon (`{sample_name}_{AmpID}_variant_summary.tsv`).
 
@@ -201,7 +203,7 @@ The two HGVSc codes are then merged, as long as they are concordant across the r
 summarise_variants(source_dir = "data",
                    sample_name = "scSNV_example",
                    panel_ID = "9876",
-                   barcoded = TRUE, # Tells the function whether your experiment uses identity barcodes
+                   paired = TRUE, 
                    output_dir = "data",
                    verbose = TRUE)
 ```
@@ -209,9 +211,7 @@ summarise_variants(source_dir = "data",
 
 ### identify_true_mutations()
 
-This function is used to trim the 'noisy' mutations from each variant, returning variant codes that contain only the likely 'true' mutations. Here, a 'noisy' mutation is one that appears in less than `true_mutation_proportion` of the reads in each cell. The idea is to filter out noise mutations from variant codes, assumed to be sequencing errors rather than somatic mutations, allowing the reads to be collapsed down further (useful for generating counts of read variants).
-
-This function also filters variants for a minimum number of reads per cell `min_reads`, and if `barcoded = TRUE`, for a minimum number of cells per identity barcode combination - `min_cells`.
+This function is used to trim the 'noisy' mutations from each variant, returning variant codes that contain only the likely 'true' mutations. Here, a 'noisy' mutation is one that appears in less than `true_mutation_proportion` of the reads in each cell. The idea is to filter out noise mutations from variant codes, assumed to be sequencing errors rather than somatic mutations, allowing the reads to be collapsed down further (useful for generating counts of read variants). This function also filters variants for a minimum number of reads per cell `min_reads`.
 
 **Output**: If `output_dir` is defined, exports the true mutations summary file for each amplicon (`{sample_name}_{AmpID}_true_mutations.tsv`).
 
@@ -226,8 +226,6 @@ identify_true_mutations(source_dir = "data",
                         panel_ID = "9876",
                         min_reads = 10,
                         true_mutation_proportion = 0.1,
-                        barcoded = TRUE, # Tells the function whether your experiment uses identity barcodes
-                        min_cells = 1,
                         output_dir = "data",
                         verbose = TRUE)
 ```
@@ -256,19 +254,15 @@ strip_mutations(source_dir = "data",
 
 This function is used to visualise the distribution of variants across a sample. It can be used to generate plot(s) for all variants in each amplicon, or in a specific amplicon. It can also be used to generate plot(s) for all variants that belong to a specific cell barcode / identity barcode combination, also for either every amplicon or a specific amplicon.
 
-This behaviour is determined by whether an amplicon ID is provided to `amplicon` or left `NULL`, and whether a cell barcode / identity barcode combination is provided to `barcode` or left `NULL`.
+This behaviour is determined by whether an amplicon ID is provided to `amplicon` or left `NULL`, and whether a cell barcode / identity barcode combination is provided to `cell_barcode` / `identity_barcode` respectively, or left `NULL`.
 
-**Output**: If `output_dir` is defined and a `barcode` is provided, a directory named `{barcode}/` is created in `{output_dir}/` and plots are saved there. Otherwise, plots are saved in `{output_dir}/`. The plot files are named `{amplicon}_variant_summary.png`
-
-**Note**: Currently we have *commented out* a chunk of code that removes the wild-type variant from whole-amplicon summary plots. This was commented out as it gave a distorted view of counts for all other variants; the trade-off is that the variant frequency percentages on the left of the plot are substantially deflated.
+**Output**: If `output_dir` is defined and a `cell_barcode`/`identity_barcode` is provided, a directory named `{cell_barcode}/`/`{identity_barcode}/` is created in `{output_dir}/` and plots are saved there. Otherwise, plots are saved in `{output_dir}/`. The plot files are named `{amplicon}_variant_summary.png`
 
 ```{r, eval=FALSE}
 # Example function call - prints bulked variant summary for every amplicon
 plot_variant_summary(source_dir = "data",
                      sample_name = "scSNV_example",
                      panel_ID = "9876",
-                     # amplicon = "AMPL123456",
-                     # barcode = "cell_barcode_A", # Or "identity_barcode_A"
                      output_dir = "plots",
                      verbose = TRUE)
 ```
@@ -279,29 +273,37 @@ plot_variant_summary(source_dir = "data",
                      sample_name = "scSNV_example",
                      panel_ID = "9876",
                      amplicon = "AMPL123456",
-                     # barcode = "cell_barcode_A", # Or "identity_barcode_A"
                      output_dir = "plots",
                      verbose = TRUE)
 ```
 
 ```{r, eval=FALSE}
-# Example function call - prints barcode-specific variant summary for every amplicon
+# Example function call - prints cell_barcode-specific variant summary for every amplicon
 plot_variant_summary(source_dir = "data",
                      sample_name = "scSNV_example",
                      panel_ID = "9876",
-                     # amplicon = "AMPL123456",
-                     barcode = "cell_barcode_A", # Or "identity_barcode_A"
+                     cell_barcode = "cell_barcode_A",
                      output_dir = "plots",
                      verbose = TRUE)
 ```
 
 ```{r, eval=FALSE}
-# Example function call - prints barcode-specific variant summary for specific amplicon
+# Example function call - prints identity_barcode-specific variant summary for every amplicon
+plot_variant_summary(source_dir = "data",
+                     sample_name = "scSNV_example",
+                     panel_ID = "9876",
+                     identity_barcode = "identity_barcode_1",
+                     output_dir = "plots",
+                     verbose = TRUE)
+```
+
+```{r, eval=FALSE}
+# Example function call - prints cell_barcode-specific variant summary for specific amplicon
 plot_variant_summary(source_dir = "data",
                      sample_name = "scSNV_example",
                      panel_ID = "9876",
                      amplicon = "AMPL123456",
-                     barcode = "cell_barcode_A", # Or "identity_barcode_A"
+                     cell_barcode = "cell_barcode_A",
                      output_dir = "plots",
                      verbose = TRUE)
 ```
@@ -319,7 +321,7 @@ The function also calculates credible intervals for the derived posterior means,
 
 `alpha_0` controls the parameter vector of the Dirichlet multinomial. A numeric value can be provided directly and used across every amplicon. However, if left blank (or `alpha_0 = "empirical`), then a value for `alpha_0` will be estimated for each amplicon using an Empirical Bayes optimiser.
 
-**Output**: If `output_dir` is defined, for each amplicon, this function exports a file `{sample_name}_{AmpID}_{ploidy}_genotypes.tsv`, containing the most probable variant as the genotype in each cell barcode, along with reported posterior means and credible intervals. These tables are also collated into a single summary file named `{sample_name}_{ploidy}_genotypes_summary.csv`, which pulls together instances of cells with edits as their genotype, and clarifies (1) each cell's assigned genotype and (2) which cells are 'confident wildtypes'. If `plots_output_dir` is also defined, two types of quality control plots are produced. One is per amplicon, which demonstrates the range of posterior means among most probable genotypes (`{sample_name}_{AmpID}_posterior_mean_distribution.png`). Most amplicons will be heavily right-skewed, as most cells will be very-likely wildtypes. A peak at approximately 0.5 suggests an over-representation of heterozygotes in the data, which should be explored further. The second QC plot displays the distribution of the number of cell barcodes per identity barcode (`{sample_name}_cells_per_identity_barcode.png`); it is ideal to see as many identity barcodes with a greater number of cell barcodes as possible.
+**Output**: If `output_dir` is defined, for each amplicon, this function exports a file `{sample_name}_{AmpID}_{ploidy}_genotypes.tsv`, containing the most probable variant as the genotype in each cell barcode, along with reported posterior means and credible intervals. These tables are also collated into a single summary file named `{sample_name}_{ploidy}_genotypes_summary.csv`, which pulls together instances of cells with edits as their genotype, and clarifies (1) each cell's assigned genotype and (2) which cells are 'confident wildtypes'. If `plots_output_dir` is also defined, a quality control plot is produced per amplicon that demonstrates the range of posterior means among most probable genotypes (`{sample_name}_{AmpID}_posterior_mean_distribution.png`). Most amplicons will be heavily right-skewed, as most cells will be very-likely wildtypes. A peak at approximately 0.5 suggests an over-representation of heterozygotes in the data, which should be explored further.
 
 **Note**: An extension to assigning cells as probable heterozygotes is in the pipeline, and should be implemented shortly.
 
@@ -339,14 +341,12 @@ genotype_cells(source_dir = "data",
 
 ![](../plots/MB_barcoded_AMPL902649_posterior_mean_distribution.png)
 
-![](../plots/MB_barcoded_cells_per_identity_barcode.png)
-
 
 ### call_identity_barcodes()
 
 This function is used to collate the information on the most probable haploid genotype across cells that share the same identity barcode, and provide a consensus call for each identity barcode's overall genotype. Each mutation that exists within all of the constituent cells' most probable genotypes are considered independently for whether they meet the threshold for being assigned as part of the overall genotype.
 
-The `consistency_threshold` argument determines how many cells need to contain a mutation in its most probable genotype for the mutation to be included in the identity barcode's genotype. For example, at the default value of `0.5`, explicitly more than 50% of cells must contain the mutation.
+`min_cells` describes the minimum number of cells that must share the same identity barcode for that identity barcode to be retained; the default value is `1`. The `consistency_threshold` argument determines how many cells need to contain a mutation in its most probable genotype for the mutation to be included in the identity barcode's genotype. For example, at the default value of `0.5`, explicitly more than 50% of cells must contain the mutation.
 
 Currently, the `lower_CI_assignment_threshold` parameter is used exclusively for identity barcodes with only one cell. These barcodes require more confidence to be called, and as such the cell itself must have a lower credible interval bound greater than or equal to `lower_CI_assignment_threshold`.
 
@@ -354,7 +354,7 @@ An identity barcode is a "Confident WT" if every cell is itself labelled a confi
 
 Lastly, an additional check is performed against the experiment's design summary file. All assigned genotypes are checked against the intended edits laid out in the design summary; if a genotype matches an edit on the respective amplicon, then the column `contains_edit` is marked `TRUE`.
 
-**Output**: If `output_dir` is defined, this function exports a file `{sample_name}_{ploidy}_identity_barcode_genotypes.csv`, which contains a row for each unique identity barcode, and describes the number of cells assigned to the barcode, the barcode's consensus genotype, and whether the genotype matches one of the experiment's intended edits.
+**Output**: If `output_dir` is defined, this function exports a file `{sample_name}_{ploidy}_identity_barcode_genotypes.csv`, which contains a row for each unique identity barcode, and describes the number of cells assigned to the barcode, the barcode's consensus genotype, and whether the genotype matches one of the experiment's intended edits. If `plots_output_dir` is also defined, a QC plot is produced that displays the distribution of the number of cell barcodes per identity barcode (`{sample_name}_cells_per_identity_barcode.png`); it is ideal to see as many identity barcodes with a greater number of cell barcodes as possible.
 
 **Note**: Identity barcodes that contain a mutation on multiple amplicons as a part of their consensus genotype will have each amplicons genotype pipe-separated in the `$genotype` column.
 
@@ -364,11 +364,17 @@ call_identity_barcodes(source_dir = "data",
                        sample_name = "scSNV_example",
                        panel_ID = "9876",
                        ploidy = "haploid",
+                       min_cells = 1,
                        lower_CI_assignment_threshold = 0.7,
                        consistency_threshold = 0.5,
+                       wildtype_confidence_threshold = 0.9,
                        output_dir = "data",
+                       plots_output_dir = "plots",
                        verbose = TRUE)
 ```
+
+![](../plots/MB_barcoded_cells_per_identity_barcode.png)
+
 
 
 ### identify_frameshift_indels()
